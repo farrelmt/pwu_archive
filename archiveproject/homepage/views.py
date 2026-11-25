@@ -441,13 +441,15 @@ def dashboard(request):
 def nota_dinas(request):
     if not request.user.can_view_all_archive:
         raise PermissionDenied
-    return render(request, 'nota_dinas.html')
+    from disposisi.views import list_disposisi
+    return list_disposisi(request, document_type='nota_dinas')
 
 @login_required(login_url='accounts:login')
 def surat_keluar(request):
     if not request.user.can_view_all_archive:
         raise PermissionDenied
-    return render(request, 'surat_keluar.html')
+    from disposisi.views import list_disposisi
+    return list_disposisi(request, document_type='surat_keluar')
 
 
 def _document_list_context(request, queryset):

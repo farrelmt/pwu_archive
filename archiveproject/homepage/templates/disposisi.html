@@ -1,19 +1,19 @@
 {% extends 'home_base.html' %}
 {% load auth_extras %}
-{% block title %}SISTEM ARSIP - SURAT MASUK{% endblock %}
+{% block title %}SISTEM ARSIP - {{ document_label|upper }}{% endblock %}
 {% block content %}
     <div class="w-full select-none bg-gray-50 px-4 py-6 sm:px-6 lg:px-8">
         <div class="mb-5">
             <p class="text-sm font-semibold text-blue-700">Dokumen</p>
-            <h1 class="mt-1 text-2xl font-bold tracking-tight text-blue-950">Surat Masuk</h1>
-            <p class="mt-1 text-sm text-slate-500">Kelola dan pantau seluruh surat masuk perusahaan.</p>
+            <h1 class="mt-1 text-2xl font-bold tracking-tight text-blue-950">{{ document_label }}</h1>
+            <p class="mt-1 text-sm text-slate-500">Kelola dan pantau seluruh {{ document_label|lower }} perusahaan.</p>
         </div>
         <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div class="flex flex-wrap items-center gap-2">
                 {% include "partials/disposisi_filter.html"%}
 
-                <label for="cariDis" class="sr-only">Cari surat masuk</label>
-                <input id="cariDis" class="h-10 w-64 rounded-lg border bg-white px-3 text-sm shadow-sm" type="text" placeholder="Cari surat masuk">
+                <label for="cariDis" class="sr-only">Cari {{ document_label|lower }}</label>
+                <input id="cariDis" class="h-10 w-64 rounded-lg border bg-white px-3 text-sm shadow-sm" type="text" placeholder="Cari {{ document_label|lower }}">
                 <button id= "cariBut" type="button"
                         class="flex h-10 w-10 items-center justify-center rounded-lg bg-blue-950 text-white shadow-sm transition hover:bg-blue-800">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.5" stroke="currentColor" class="size-4 items-center">
@@ -53,6 +53,7 @@
                       action="{% url 'disposisi:refresh_agenda_numbers' %}"
                       id="refreshAgendaForm">
                     {% csrf_token %}
+                    <input type="hidden" name="document_type" value="{{ document_type }}">
                     <button type="submit"
                             class="hidden h-10 items-center justify-center gap-2 rounded-lg border border-blue-300 bg-white px-4 text-sm font-semibold text-blue-800 shadow-sm transition hover:bg-blue-50 sm:flex">
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor" class="h-4 w-4">
@@ -61,10 +62,10 @@
                         Refresh Nomor Agenda
                     </button>
                 </form>
-                <a href="{% url 'disposisi:tambahdisposisi' %}"
+                <a href="{% url 'disposisi:tambahdisposisi' %}?document_type={{ document_type }}"
                    id="tambahDisposisi"
                    class="hidden h-10 items-center justify-center rounded-lg bg-blue-950 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-800 sm:flex">
-                    Tambah Surat
+                    Tambah {{ document_label }}
                 </a>
                 {% endif %}
             </div>
@@ -266,6 +267,7 @@
 
             exportSuratMasuk.addEventListener('click', () => {
                 const params = currentFilterParams();
+                params.set('document_type', '{{ document_type }}');
                 window.location.href = `{% url 'disposisi:export_archive' %}?${params.toString()}`;
             });
 

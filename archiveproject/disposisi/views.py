@@ -62,7 +62,23 @@ def notify_shared_recipients(request, disposisi, selected_roles):
     return queued_count
 
 
-def _filtered_disposisi_queryset(request):
+def _document_type(value):
+    return value if value in dict(Disposisi.DOCUMENT_TYPE_CHOICES) else 'surat_masuk'
+
+
+def _document_label(value):
+    return dict(Disposisi.DOCUMENT_TYPE_CHOICES)[_document_type(value)]
+
+
+def _document_list_url(value):
+    return {
+        'surat_masuk': 'disposisi:disposisi',
+        'nota_dinas': 'homepage:notadinas',
+        'surat_keluar': 'homepage:suratkeluar',
+    }[_document_type(value)]
+
+
+def _filtered_disposisi_queryset(request, document_type='surat_masuk'):
     search = request.GET.get('search', '')
     surat_day = request.GET.get('surat_day')
     surat_month = request.GET.get('surat_month')
@@ -90,9 +106,9 @@ def _filtered_disposisi_queryset(request):
     sortTable = ALLOWED_SORT.get(sortDisposisi, 'tanggal_surat_diterima')
 
     if orderDisposisi == 'asc':
-        data = visible_disposisi_for_user(request.user).order_by(sortTable)
+        data = visible_disposisi_for_user(request.user).filter(document_type=document_type).order_by(sortTable)
     else:
-        data = visible_disposisi_for_user(request.user).order_by(f'-{sortTable}')
+        data = visible_disposisi_for_user(request.user).filter(document_type=document_type).order_by(f'-{sortTable}')
 
     SEARCH_FIELDS = [
         'tanggal_surat_diterima',
@@ -187,11 +203,12 @@ def _filtered_disposisi_queryset(request):
 
 @login_required
 @never_cache
-def list_disposisi(request):
+def list_disposisi(request, document_type='surat_masuk'):
     if not request.user.can_view_all_archive:
         raise PermissionDenied
 
-    data, search, status = _filtered_disposisi_queryset(request)
+    document_type = _document_type(document_type)
+    data, search, status = _filtered_disposisi_queryset(request, document_type)
 
     try:
         page_limit = int(request.GET.get('limit', 20))
@@ -214,6 +231,9 @@ def list_disposisi(request):
         'search': search,
         'status_choices': Disposisi.STATUS_CHOICES,
         'selected_status': status,
+        'document_type': document_type,
+        'document_label': _document_label(document_type),
+        'document_list_url': reverse(_document_list_url(document_type)),
     }
 
     if request.headers.get('X-Requested-With') == 'XMLHttpRequest':
@@ -338,9 +358,12 @@ def _stored_document_bytes(document):
 def export_disposisi_archive(request):
     if not request.user.can_view_all_archive:
         raise PermissionDenied
+    document_type = _document_type(request.GET.get('document_type'))
+    document_label = _document_label(document_type)
+    archive_stem = document_label.replace(' ', '-')
 
     disposisi_list = list(
-        _filtered_disposisi_queryset(request)[0].prefetch_related(
+        _filtered_disposisi_queryset(request, document_type)[0].prefetch_related(
             'shared_recipients',
         )
     )
@@ -357,7 +380,7 @@ def export_disposisi_archive(request):
         'No', 'Tanggal Diterima', 'Nomor Agenda', 'Tanggal Surat',
         'Nomor Surat', 'Pengirim', 'Lampiran', 'Tujuan', 'Tembusan',
         'Perihal', 'Tujuan Disposisi', 'Metode Disposisi', 'Status',
-        'Isi Disposisi', 'Dibagikan Kepada', 'Dokumen Surat Masuk',
+        'Isi Disposisi', 'Dibagikan Kepada', f'Dokumen {document_label}',
         'Dokumen Disposisi', 'Waktu Dibuat', 'Waktu Diedit', 'Link Detail',
     ]
     yearly_groups = [
@@ -370,10 +393,10 @@ def export_disposisi_archive(request):
     for year, yearly_disposisi in yearly_groups:
         sheet_suffix = str(year) if year is not None else ''
         worksheet = workbook.create_sheet(
-            f'Surat Masuk {sheet_suffix}'.strip()
+            f'{document_label} {sheet_suffix}'.strip()
         )
         worksheet.append([
-            f'DETAIL SURAT MASUK {sheet_suffix}'.strip()
+            f'DETAIL {document_label.upper()} {sheet_suffix}'.strip()
         ])
         worksheet.merge_cells(
             start_row=1,
@@ -407,11 +430,11 @@ def export_disposisi_archive(request):
                     disposisi.dokumen_surat_masuk
                 )
                 incoming_document_path = (
-                    f'{relative_folder}/Dokumen-Surat-Masuk'
+                    f'{relative_folder}/Dokumen-{archive_stem}'
                     f'{_document_extension(disposisi.dokumen_surat_masuk)}'
                 )
                 archive_entries.append((
-                    f'Surat Masuk/{incoming_document_path}',
+                    f'{document_label}/{incoming_document_path}',
                     incoming_document_bytes,
                 ))
 
@@ -438,7 +461,7 @@ def export_disposisi_archive(request):
                 disposition_document_path = f'{relative_folder}/Disposisi.pdf'
             if disposition_document_path and disposition_document_bytes is not None:
                 archive_entries.append((
-                    f'Surat Masuk/{disposition_document_path}',
+                    f'{document_label}/{disposition_document_path}',
                     disposition_document_bytes,
                 ))
 
@@ -526,13 +549,13 @@ def export_disposisi_archive(request):
     archive_output = BytesIO()
     with ZipFile(archive_output, 'w', compression=ZIP_DEFLATED) as archive:
         archive.writestr(
-            'Surat Masuk/Daftar-Surat-Masuk.xlsx',
+            f'{document_label}/Daftar-{archive_stem}.xlsx',
             workbook_output.getvalue(),
         )
         for archive_path, document_bytes in archive_entries:
             archive.writestr(archive_path, document_bytes)
 
-    filename = f'surat-masuk-{generated_at:%Y%m%d-%H%M}.zip'
+    filename = f'{document_type.replace("_", "-")}-{generated_at:%Y%m%d-%H%M}.zip'
     response = HttpResponse(
         archive_output.getvalue(),
         content_type='application/zip',
@@ -565,8 +588,12 @@ def create_log(disposisi, user, action, desc=""):
 @login_required
 @disposisi_editor_required
 def tambah_disposisi(request):
+    document_type = _document_type(
+        request.POST.get('document_type') if request.method == 'POST'
+        else request.GET.get('document_type')
+    )
     if request.method == "POST":
-        form = DisposisiForm(request.POST, request.FILES)
+        form = DisposisiForm(request.POST, request.FILES, document_type=document_type)
         if form.is_valid():
             disposisi = form.save()
 
@@ -574,13 +601,18 @@ def tambah_disposisi(request):
             return redirect('disposisi:detaildisposisi', pk=disposisi.pk)
 
     else:
-        form = DisposisiForm()
+        form = DisposisiForm(document_type=document_type)
 
-    next_id_agenda =  Disposisi.objects.values('tanggal_surat_diterima').distinct().count() + 1
+    next_id_agenda = Disposisi.objects.filter(
+        document_type=document_type,
+    ).values('tanggal_surat_diterima').distinct().count() + 1
 
     return render(request, 'disposisi_tambah.html',{
         'form': form,
         'no_id_agenda': next_id_agenda,
+        'document_type': document_type,
+        'document_label': _document_label(document_type),
+        'document_list_url': reverse(_document_list_url(document_type)),
     })
 
 
@@ -588,8 +620,9 @@ def tambah_disposisi(request):
 @disposisi_editor_required
 @require_POST
 def refresh_agenda_numbers(request):
+    document_type = _document_type(request.POST.get('document_type'))
     with transaction.atomic():
-        changed_count = Disposisi.refresh_agenda_numbers()
+        changed_count = Disposisi.refresh_agenda_numbers(document_type=document_type)
 
     record_activity(
         request=request,
@@ -599,7 +632,7 @@ def refresh_agenda_numbers(request):
             f'Agenda numbers refreshed; {changed_count} records updated.'
         ),
         target_type='disposisi.Disposisi',
-        target_label='Nomor Agenda Surat Masuk',
+        target_label=f'Nomor Agenda {_document_label(document_type)}',
         metadata={'updated_records': changed_count},
     )
     if changed_count:
@@ -620,7 +653,7 @@ def refresh_agenda_numbers(request):
         messages.success(request, result_message)
     else:
         messages.info(request, result_message)
-    return redirect('disposisi:disposisi')
+    return redirect(_document_list_url(document_type))
 
 @login_required
 @disposisi_editor_required
@@ -658,7 +691,7 @@ def update_disposisi(request, pk):
                 create_log(disposisi, request.user, 'DIEDIT')
                 messages.success(
                     request,
-                    'Data surat masuk diperbarui. Disposisi kembali ke status Dibuat.',
+                    f'Data {disposisi.document_label.lower()} diperbarui. Disposisi kembali ke status Dibuat.',
                 )
                 return redirect('disposisi:detaildisposisi', pk=pk)
     else:
@@ -668,6 +701,7 @@ def update_disposisi(request, pk):
         'form': form,
         'disposisi': disposisi,
         'no_id_agenda': disposisi.id_agenda,
+        'document_label': disposisi.document_label,
     })
 
 @login_required
@@ -675,6 +709,7 @@ def update_disposisi(request, pk):
 @require_POST
 def hapus_disposisi(request, pk):
     disposisi = get_object_or_404(Disposisi, pk=pk)
+    document_type = disposisi.document_type
     files = [disposisi.dokumen_surat_masuk, disposisi.dokumen_disposisi]
     record_activity(
         request=request,
@@ -693,7 +728,7 @@ def hapus_disposisi(request, pk):
     for document in files:
         if document:
             document.storage.delete(document.name)
-    return redirect('disposisi:disposisi')
+    return redirect(_document_list_url(document_type))
 
 @login_required
 @never_cache
@@ -1865,7 +1900,7 @@ def combined_director_document(request, pk):
             timeout=settings.GENERATED_PDF_CACHE_TIMEOUT,
         )
     response = HttpResponse(combined_pdf, content_type='application/pdf')
-    filename = f'Dokumen-Surat-{disposisi.nomor_agenda}.pdf'
+    filename = f'Dokumen-{disposisi.document_label.replace(" ", "-")}-{disposisi.nomor_agenda}.pdf'
     response['Content-Disposition'] = content_disposition_header(
         as_attachment=False,
         filename=filename,
@@ -1940,7 +1975,7 @@ def preview_document(request, pk, kind):
         'kind': kind,
         'filename': os.path.basename(document.name),
         'document_label': (
-            'Dokumen Surat' if kind == 'surat-masuk' else 'Dokumen Disposisi'
+            f'Dokumen {disposisi.document_label}' if kind == 'surat-masuk' else 'Dokumen Disposisi'
         ),
     })
 

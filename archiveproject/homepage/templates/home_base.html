@@ -72,17 +72,17 @@
 
             {% if request.user|can_view_all_archive %}
             <a href="{% url 'disposisi:disposisi' %}"
-               class="app-nav-link {% if 'disposisi' in request.path %}app-nav-link-active{% endif %}">
+               class="app-nav-link {% if document_type == 'surat_masuk' or disposisi.document_type == 'surat_masuk' or not document_type and not disposisi and 'disposisi' in request.path %}app-nav-link-active{% endif %}">
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75 12 12l8.25-5.25M4.5 19.5h15a1.5 1.5 0 0 0 1.5-1.5V6a1.5 1.5 0 0 0-1.5-1.5h-15A1.5 1.5 0 0 0 3 6v12a1.5 1.5 0 0 0 1.5 1.5Z"/></svg>
                 <span>Surat Masuk</span>
             </a>
             <a href="{% url 'homepage:notadinas' %}"
-               class="app-nav-link {% if 'nota-dinas' in request.path %}app-nav-link-active{% endif %}">
+               class="app-nav-link {% if document_type == 'nota_dinas' or disposisi.document_type == 'nota_dinas' or 'nota-dinas' in request.path %}app-nav-link-active{% endif %}">
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 2.25H6.375A2.625 2.625 0 0 0 3.75 4.875v14.25a2.625 2.625 0 0 0 2.625 2.625h11.25a2.625 2.625 0 0 0 2.625-2.625V6.75l-4.5-4.5Z"/><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 2.25v4.5h4.5M8.25 12h7.5M8.25 15.75h7.5"/></svg>
                 <span>Nota Dinas</span>
             </a>
             <a href="{% url 'homepage:suratkeluar' %}"
-               class="app-nav-link {% if 'surat-keluar' in request.path %}app-nav-link-active{% endif %}">
+               class="app-nav-link {% if document_type == 'surat_keluar' or disposisi.document_type == 'surat_keluar' or 'surat-keluar' in request.path %}app-nav-link-active{% endif %}">
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M15 8.25 18.75 12 15 15.75M18 12H8.25M21 19.5V4.5A2.25 2.25 0 0 0 18.75 2.25H5.25A2.25 2.25 0 0 0 3 4.5v15a2.25 2.25 0 0 0 2.25 2.25h13.5A2.25 2.25 0 0 0 21 19.5Z"/></svg>
                 <span>Surat Keluar</span>
             </a>

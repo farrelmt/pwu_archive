@@ -201,6 +201,74 @@ class DisposisiSecurityTests(TestCase):
             reverse("disposisi:detaildisposisi", args=[created.pk]),
         )
 
+    def test_nota_dinas_and_surat_keluar_share_archive_workflow_with_separate_records(self):
+        self.client.force_login(self.editor)
+        document_types = (
+            ('nota_dinas', 'Nota Dinas', 'homepage:notadinas', '#d9f0d2'),
+            ('surat_keluar', 'Surat Keluar', 'homepage:suratkeluar', '#ffffff'),
+        )
+        for document_type, label, route, paper_color in document_types:
+            with self.subTest(document_type=document_type):
+                list_url = reverse(route)
+                empty_list = self.client.get(list_url)
+                self.assertEqual(empty_list.status_code, 200)
+                self.assertContains(empty_list, label)
+                self.assertNotContains(empty_list, self.disposisi.nomor_surat)
+                create_page = self.client.get(
+                    reverse('disposisi:tambahdisposisi'),
+                    {'document_type': document_type},
+                )
+                self.assertContains(create_page, f'Tambah {label}')
+                number = f'{document_type}/2026'
+                created = self.client.post(reverse('disposisi:tambahdisposisi'), {
+                    'document_type': document_type,
+                    'tanggal_surat_diterima': '2026-07-17',
+                    'tanggal_surat': '2026-07-16',
+                    'nomor_surat': number,
+                    'pengirim': 'Pengirim',
+                    'lampiran': '1',
+                    'tujuan': 'DIR',
+                    'tembusan': '-',
+                    'perihal': label,
+                    'dokumen_surat_masuk': SimpleUploadedFile(
+                        f'{document_type}.pdf', b'%PDF-1.4 test',
+                        content_type='application/pdf',
+                    ),
+                })
+                document = Disposisi.objects.get(nomor_surat=number)
+                self.assertRedirects(
+                    created,
+                    reverse('disposisi:detaildisposisi', args=[document.pk]),
+                )
+                self.assertEqual(document.document_type, document_type)
+                self.assertEqual(document.id_agenda, '1')
+                self.assertIn(f'/{label}/', document.dokumen_surat_masuk.name)
+                self.assertContains(self.client.get(list_url), number)
+                self.assertNotContains(self.client.get(reverse('disposisi:disposisi')), number)
+                detail = self.client.get(
+                    reverse('disposisi:detaildisposisi', args=[document.pk]),
+                )
+                self.assertContains(detail, f'Detail {label}')
+                self.assertContains(detail, list_url)
+                preview = self.client.get(
+                    reverse('disposisi:previewdisposisi', args=[document.pk]),
+                )
+                self.assertContains(preview, f'background-color: {paper_color}')
+                archive = self.client.get(
+                    reverse('disposisi:export_archive'),
+                    {'document_type': document_type},
+                )
+                self.assertEqual(archive.status_code, 200)
+                with ZipFile(BytesIO(archive.content)) as zip_file:
+                    names = zip_file.namelist()
+                self.assertIn(
+                    f'{label}/Daftar-{label.replace(" ", "-")}.xlsx', names,
+                )
+                self.assertTrue(all(name.startswith(f'{label}/') for name in names))
+
+        self.assertEqual(self.disposisi.id_agenda, '1')
+        self.assertEqual(Disposisi.objects.count(), 3)
+
     def test_create_assigns_only_the_new_agenda_number(self):
         original_agenda = self.disposisi.nomor_agenda
 

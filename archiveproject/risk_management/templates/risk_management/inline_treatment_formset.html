@@ -18,33 +18,42 @@
     (()=>{
         const rows=document.getElementById('inlineTreatmentRows'),total=document.getElementById('id_treatments-TOTAL_FORMS'),singleRisk={{ risk|yesno:'true,false' }};
         function update(){
-            let number=0;
             const active=[];
             rows.querySelectorAll('[data-treatment-row]').forEach(row=>{
                 const deleted=row.querySelector('[name$="-DELETE"]').value==='on';
                 row.hidden=deleted;
                 if(deleted)return;
                 active.push(row);
-                row.querySelector('[data-treatment-number]').textContent=++number;
                 const select=row.querySelector('[data-treatment-risk-select]');
                 if(select&&!document.getElementById('id_additional-TOTAL_FORMS')){
                     select.options[0].textContent=`1. ${document.getElementById('id_title').value||'Risiko 1'}`;
                     select.value='';
                 }
                 const label=row.querySelector('[data-treatment-risk-label]');
-                if(label){label.textContent=select.selectedOptions[0]?.textContent||'Risiko terkait';label.classList.toggle('hidden',!singleRisk&&!row.hasAttribute('data-treatment-detail-row'));}
-                if(singleRisk)select.classList.add('hidden');
+                if(label){label.textContent=singleRisk?(document.getElementById('id_title').value.trim()||'Risiko 1'):(select?.selectedOptions[0]?.textContent||'Risiko terkait');label.classList.toggle('hidden',!singleRisk&&!row.hasAttribute('data-treatment-detail-row'));}
+                if(singleRisk&&select)select.classList.add('hidden');
                 const likelihood=Number(row.querySelector('[name$="-expected_likelihood"]').value),impact=Number(row.querySelector('[name$="-expected_impact"]').value);
                 const score=row.querySelector('[data-treatment-score]');
-                if(score)score.textContent=riskScoreFor(likelihood,impact);
+                if(score)score.textContent=likelihood&&impact?riskScoreFor(likelihood,impact):'';
                 const level=row.querySelector('[data-treatment-level]');
-                if(level)level.textContent=riskLevelFor(likelihood,impact);
+                if(level)level.textContent=likelihood&&impact?riskLevelFor(likelihood,impact):'';
             });
-            if(singleRisk)active.forEach((row,index)=>{
-                const cell=row.querySelector('[data-treatment-name-cell]');
-                cell.hidden=index>0;
-                if(index===0)cell.rowSpan=active.length;
+            const groups=new Map();
+            active.forEach(row=>{
+                const key=singleRisk?'0':row.querySelector('[name$="-risk_index"]').value;
+                if(!groups.has(key))groups.set(key,[]);
+                groups.get(key).push(row);
             });
+            const ordered=[...groups.values()].flat();
+            if(ordered.some((row,index)=>row!==active[index]))rows.append(...ordered);
+            groups.forEach(group=>group.forEach((row,index)=>{
+                const numberCell=row.querySelector('[data-treatment-number]');
+                const nameCell=row.querySelector('[data-treatment-name-cell]');
+                const selected=row.querySelector('[data-treatment-risk-select]')?.selectedOptions[0]?.textContent;
+                numberCell.textContent=singleRisk?'1':(selected?.split('.')[0]||'1');
+                numberCell.hidden=nameCell.hidden=index>0;
+                if(index===0)numberCell.rowSpan=nameCell.rowSpan=group.length;
+            }));
             rows.querySelectorAll('[data-add-treatment-detail]').forEach(button=>button.disabled=Number(total.value)>=100);
         }
         function append(templateId){
@@ -58,11 +67,11 @@
         rows.addEventListener('click',event=>{
             const detail=event.target.closest('[data-add-treatment-detail]');
             if(detail){
-                const source=detail.closest('[data-treatment-row]').querySelector('[data-treatment-risk-select]');
+                const source=detail.closest('[data-treatment-row]').querySelector('[name$="-risk_index"]');
                 const row=append('inlineTreatmentDetailForm');
                 if(!row)return;
-                const select=row.querySelector('[data-treatment-risk-select]');
-                select.dataset.selected=source.value;
+                const select=row.querySelector('[name$="-risk_index"]');
+                if(select.dataset.selected!==undefined)select.dataset.selected=source.value;
                 select.value=source.value;
                 window.refreshTreatmentRiskNames?.();
                 update();

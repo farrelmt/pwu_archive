@@ -1,11 +1,12 @@
 {% extends 'home_base.html' %}
-{% block title %}Surat Masuk - Detail Surat Masuk{% endblock %}
+{% block title %}{{ disposisi.document_label }} - Detail {{ disposisi.document_label }}{% endblock %}
 {% block content %}
 {% load disposisi_extras %}
 {% load auth_extras %}
 {% include "partials/disposisi_history.html" %}
 
 <div class="w-full bg-gray-50/10 px-4 py-3 pb-52 select-none sm:pb-40 lg:pb-24">
+    <h1 class="mb-3 text-xl font-bold text-blue-950">Detail {{ disposisi.document_label }}</h1>
 <!--    {% if messages %}-->
 <!--        {% for message in messages %}-->
 <!--        <div role="alert"-->
@@ -113,7 +114,7 @@
           <div class="mx-auto flex w-full flex-col gap-3
                       lg:flex-row lg:items-center lg:justify-between">
             <div class="flex flex-wrap items-center gap-2">
-                <a href="{% if can_approve_this_disposisi and disposisi.tipe_disposisi == 'ONLINE' and disposisi.status_pengajuan == 'DIAJUKAN' %}{% url 'homepage:monitor' %}{% else %}{% url 'disposisi:disposisi' %}{% endif %}"
+                <a href="{% if can_approve_this_disposisi and disposisi.tipe_disposisi == 'ONLINE' and disposisi.status_pengajuan == 'DIAJUKAN' %}{% url 'homepage:monitor' %}{% else %}{{ disposisi.get_document_list_url }}{% endif %}"
                    class="inline-flex h-10 items-center justify-center whitespace-nowrap rounded
                           border border-blue-950 bg-white px-4 text-sm font-semibold text-blue-950
                           hover:bg-gray-100">

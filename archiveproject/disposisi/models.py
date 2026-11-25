@@ -5,9 +5,38 @@ from django.core.exceptions import ValidationError
 from django.conf import settings
 from django.utils import timezone
 from django.utils.text import slugify
+from django.urls import reverse
 import os
 
 class Disposisi(models.Model):
+    DOCUMENT_TYPE_CHOICES = [
+        ('surat_masuk', 'Surat Masuk'),
+        ('nota_dinas', 'Nota Dinas'),
+        ('surat_keluar', 'Surat Keluar'),
+    ]
+    document_type = models.CharField(
+        max_length=20, choices=DOCUMENT_TYPE_CHOICES, default='surat_masuk',
+    )
+
+    @property
+    def document_label(self):
+        return self.get_document_type_display()
+
+    @property
+    def document_paper_color(self):
+        return {
+            'surat_masuk': '#fff9c4',
+            'nota_dinas': '#d9f0d2',
+            'surat_keluar': '#ffffff',
+        }[self.document_type]
+
+    def get_document_list_url(self):
+        return reverse({
+            'surat_masuk': 'disposisi:disposisi',
+            'nota_dinas': 'homepage:notadinas',
+            'surat_keluar': 'homepage:suratkeluar',
+        }[self.document_type])
+
     TIPE_CHOICES = [
         ('BELUM', 'Metode Belum Dipilih'),
         ('ONLINE', 'Disposisi Online'),
@@ -79,7 +108,7 @@ class Disposisi(models.Model):
         nomor_surat = instance.nomor_surat.replace("/", "_")
         pk = instance.pk
 
-        return f"Disposisi/{tahun}/{pk}/Surat Masuk/{nomor_surat}{extension}"
+        return f"Disposisi/{tahun}/{pk}/{instance.document_label}/{nomor_surat}{extension}"
 
     def rename_dokumen_disposisi(instance, filename):
         extension = os.path.splitext(filename)[1]
@@ -176,6 +205,7 @@ class Disposisi(models.Model):
         received_date = self.tanggal_surat_diterima
         earlier_date_count = (
             Disposisi.objects.filter(
+                document_type=self.document_type,
                 tanggal_surat_diterima__year=received_date.year,
                 tanggal_surat_diterima__lt=received_date,
             )
@@ -184,6 +214,7 @@ class Disposisi(models.Model):
             .count()
         )
         same_date_count = Disposisi.objects.filter(
+            document_type=self.document_type,
             tanggal_surat_diterima=received_date,
         ).exclude(pk=self.pk).count()
 
@@ -205,24 +236,29 @@ class Disposisi(models.Model):
         self.nomor_agenda = nomor_agenda_value
 
     @classmethod
-    def refresh_agenda_numbers(cls):
+    def refresh_agenda_numbers(cls, document_type=None):
         """Recalculate every agenda number in one explicit bulk operation."""
+        queryset = cls.objects.all()
+        if document_type is not None:
+            queryset = queryset.filter(document_type=document_type)
         all_disposisi = list(
-            cls.objects.only(
-                'pk', 'tanggal_surat_diterima', 'id_agenda', 'nomor_agenda',
-            ).order_by('tanggal_surat_diterima', 'pk')
+            queryset.only(
+                'pk', 'document_type', 'tanggal_surat_diterima', 'id_agenda', 'nomor_agenda',
+            ).order_by('document_type', 'tanggal_surat_diterima', 'pk')
         )
         base_number = 0
         current_date = None
         current_year = None
+        current_type = None
         sub_count = 0
         changed = []
 
         for disposisi in all_disposisi:
             received_date = disposisi.tanggal_surat_diterima
-            if received_date.year != current_year:
+            if received_date.year != current_year or disposisi.document_type != current_type:
                 base_number = 0
                 current_year = received_date.year
+                current_type = disposisi.document_type
                 current_date = None
                 sub_count = 0
 

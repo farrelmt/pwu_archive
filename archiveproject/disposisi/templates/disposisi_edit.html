@@ -1,8 +1,9 @@
 {% extends 'home_base.html' %}
-{% block title %}Surat Masuk - Edit Surat Masuk{% endblock %}
+{% block title %}{{ disposisi.document_label }} - Edit {{ disposisi.document_label }}{% endblock %}
 {% block content %}
 
 <div class="bg-gray-50/10 p-4 select-none w-full">
+    <h1 class="mb-4 text-xl font-bold text-blue-950">Edit {{ disposisi.document_label }}</h1>
     <form method="post" enctype="multipart/form-data">
     {% csrf_token %}
         {% if disposisi.status_pengajuan != 'DIBUAT' %}
@@ -118,7 +119,7 @@
             </div>
 
             <div class="flex items-center">
-                <p class="text-md font-semibold w-60 my-1">Dokumen Surat Masuk</p>
+                <p class="text-md font-semibold w-60 my-1">Dokumen {{ disposisi.document_label }}</p>
 
                 <div class="flex items-center gap-2 flex-grow">
                     <input

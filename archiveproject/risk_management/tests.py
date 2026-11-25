@@ -311,9 +311,13 @@ class RiskPermissionTests(TestCase):
         from .criteria import IMPACT_HEADERS, impact_criteria
         from .exports import TEMPLATE
         self.client.force_login(self.head)
+        self.assertEqual(reverse("risk:criteria"), "/penilaian-skor-risiko/")
         response = self.client.get(reverse("risk:criteria"), HTTP_HOST="risk.localhost")
         self.assertEqual(response.status_code, 200)
-        self.assertContains(response, "Kriteria Risiko")
+        self.assertContains(response, "<title>Penilaian Skor Risiko</title>")
+        self.assertContains(response, '<h1 class="mt-1 text-3xl font-bold">Penilaian Skor Risiko</h1>')
+        old_url = self.client.get("/kriteria-risiko/", HTTP_HOST="risk.localhost")
+        self.assertRedirects(old_url, "/penilaian-skor-risiko/", status_code=301, fetch_redirect_response=False)
         self.assertContains(response, "Kriteria Dampak")
         content = response.content.decode()
         self.assertLess(content.index("<h2>Peta Risiko</h2>"), content.index("<h2>Level Risiko</h2>"))
@@ -1048,6 +1052,8 @@ class RiskPermissionTests(TestCase):
         page = self.client.get(reverse("risk:risk_create"), HTTP_HOST="risk.localhost")
         content = page.content.decode()
         self.assertNotContains(page, "Tambah Baris Risiko")
+        self.assertContains(page, '<select data-evaluation-risk-select')
+        self.assertContains(page, 'data-treatment-risk-select')
         self.assertLess(content.index('<h2 class="text-lg font-bold">Analisis &amp; Evaluasi Risiko'),
                         content.index('<h2 class="text-lg font-bold">Perlakuan Risiko'))
         self.assertContains(page, 'name="treatments-TOTAL_FORMS"')
@@ -1105,14 +1111,17 @@ class RiskPermissionTests(TestCase):
                                                 created_by=self.head, updated_by=self.head)
         self.client.force_login(self.officer)
         edit_page = self.client.get(reverse("risk:risk_edit", args=[self.risk.pk]), HTTP_HOST="risk.localhost")
-        self.assertContains(edit_page, 'data-evaluation-risk-select')
-        self.assertContains(edit_page, 'data-treatment-risk-select')
+        self.assertContains(edit_page, f'<span data-evaluation-risk-name class="text-sm text-slate-700">{self.risk.title}</span>')
+        self.assertNotContains(edit_page, '<select data-evaluation-risk-select')
         self.assertContains(edit_page, 'data-add-treatment-detail')
         self.assertContains(edit_page, 'id="inlineTreatmentDetailForm"')
         self.assertNotContains(edit_page, 'Tambah Perlakuan untuk Nama Risiko Lain')
         treatment_rows = edit_page.content.decode().split('id="inlineTreatmentRows"', 1)[1].split('</tbody>', 1)[0]
+        self.assertNotIn('data-treatment-risk-select', treatment_rows)
         self.assertEqual(treatment_rows.count('data-treatment-row'), 1)
         self.assertEqual(treatment_rows.count('data-treatment-name-cell'), 1)
+        self.assertIn('name="treatments-0-risk_index" value="0"', treatment_rows)
+        self.assertNotIn(f'1. {self.risk.title}', treatment_rows)
         self.assertIn('name="treatments-0-expected_likelihood"', treatment_rows)
         response = self.client.post(reverse("risk:risk_edit", args=[self.risk.pk]), self._risk_with_treatments_payload([
             {"id": treatment.pk, "action_plan": "Rencana diperbarui", "expected_likelihood": 1, "expected_impact": 2},
@@ -1136,6 +1145,8 @@ class RiskPermissionTests(TestCase):
         rows = response.content.decode().split('id="inlineTreatmentRows"', 1)[1].split('</tbody>', 1)[0]
         self.assertEqual(rows.count('data-treatment-row'), 2)
         self.assertEqual(rows.count('data-treatment-detail-row'), 1)
+        self.assertIn('<td colspan="4"><input type="hidden"', rows)
+        self.assertNotIn('<td colspan="4" class="text-center text-slate-400">—', rows)
 
     def test_create_risk_skips_deleted_treatment_and_keeps_next_row(self):
         self.client.force_login(self.officer)
@@ -1600,7 +1611,8 @@ class RiskPermissionTests(TestCase):
         self.assertEqual(self.risk.risk_level, "Tinggi")
         listing = self.client.get(reverse("risk:risk_list"), {"level": "tinggi"}, HTTP_HOST="risk.localhost")
         self.assertIn(self.risk, listing.context["page_obj"])
-        self.assertNotContains(listing, "Skor Risiko")
+        listing_table = listing.content.decode().split("<table", 1)[1].split("</table>", 1)[0]
+        self.assertNotIn("Skor Risiko", listing_table)
         self.assertNotContains(listing, "Skor 5 / 25")
         detail = self.client.get(reverse("risk:risk_detail", args=[self.risk.pk]), HTTP_HOST="risk.localhost")
         self.assertContains(detail, "Kemungkinan 1 · Dampak 5")

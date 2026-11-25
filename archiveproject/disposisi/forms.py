@@ -302,6 +302,16 @@ class DisposisiForm(forms.ModelForm):
             },
         }
 
+    def __init__(self, *args, document_type=None, **kwargs):
+        super().__init__(*args, **kwargs)
+        if document_type is not None:
+            self.instance.document_type = document_type
+        label = self.instance.document_label
+        self.fields['dokumen_surat_masuk'].label = f'Dokumen {label}'
+        self.fields['dokumen_surat_masuk'].error_messages['required'] = (
+            f'Dokumen {label.lower()} wajib diunggah.'
+        )
+
     def clean_dokumen_surat_masuk(self):
         file = self.cleaned_data.get('dokumen_surat_masuk')
 

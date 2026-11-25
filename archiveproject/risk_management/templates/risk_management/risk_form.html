@@ -62,7 +62,7 @@
                     <tr><th scope="col">Tidak Efektif</th><th scope="col">Cukup Efektif</th><th scope="col">Efektif</th><th scope="col">Kemungkinan</th><th scope="col">Dampak</th><th scope="col">Skor Risiko</th><th scope="col">Level Risiko</th></tr>
                 </thead>
                 <tbody id="evaluationRows"><tr data-evaluation-index="0">
-                    <td data-evaluation-number>1</td><td><select data-evaluation-risk-select aria-label="Nama Risiko untuk Analisis dan Evaluasi" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm"><option value="0">1. {{ form.title.value|default:'Risiko 1' }}</option></select></td>
+                    <td data-evaluation-number>1</td><td>{% if risk %}<span data-evaluation-risk-name class="text-sm text-slate-700">{{ form.title.value|default:'Risiko 1' }}</span>{% else %}<select data-evaluation-risk-select aria-label="Nama Risiko untuk Analisis dan Evaluasi" class="w-full rounded-xl border border-slate-300 bg-white px-3 py-2.5 text-sm"><option value="0">1. {{ form.title.value|default:'Risiko 1' }}</option></select>{% endif %}</td>
                     <td><label class="text-xs font-bold text-slate-600" for="{{ form.existing_controls.id_for_label }}">Pengendalian 1</label>{% include 'risk_management/document_form_field.html' with field=form.existing_controls %}<button type="button" class="mt-2 text-xs font-bold text-blue-700" data-add-control="0">+ Tambah Pengendalian</button></td>
                     {% for radio in form.control_effectiveness %}<td class="text-center"><label>{{ radio.tag }}<span class="sr-only">{{ radio.choice_label }}</span></label>{% if forloop.first %}{% for error in form.control_effectiveness.errors %}<p class="mt-1 text-xs text-red-600">{{ error }}</p>{% endfor %}{% endif %}</td>{% endfor %}
                     <td>{% include 'risk_management/document_form_field.html' with field=form.residual_likelihood %}</td>
@@ -153,7 +153,12 @@
     ['id_inherent_likelihood','id_inherent_impact','id_residual_likelihood','id_residual_impact'].forEach(id=>document.getElementById(id).addEventListener('input',updateRiskDocument));
     const identificationTitle=document.getElementById('id_title');
     const analysisRiskSelect=document.querySelector('[data-evaluation-index="0"] [data-evaluation-risk-select]');
-    if(!document.getElementById('id_additional-TOTAL_FORMS'))identificationTitle.addEventListener('input',()=>{analysisRiskSelect.options[0].textContent=`1. ${identificationTitle.value||'Risiko 1'}`;});
+    const analysisRiskName=document.querySelector('[data-evaluation-risk-name]');
+    if(!document.getElementById('id_additional-TOTAL_FORMS'))identificationTitle.addEventListener('input',()=>{
+        const name=identificationTitle.value.trim()||'Risiko 1';
+        if(analysisRiskName)analysisRiskName.textContent=name;
+        if(analysisRiskSelect)analysisRiskSelect.options[0].textContent=`1. ${name}`;
+    });
     updateRiskDocument();
 </script>
 {% if additional_formset %}<script nonce="{{ request.csp_nonce }}">

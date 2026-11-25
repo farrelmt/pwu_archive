@@ -1,4 +1,5 @@
 from django.urls import path, register_converter
+from django.views.generic import RedirectView
 
 from . import views
 from .converters import EncryptedRiskIdConverter
@@ -24,7 +25,8 @@ urlpatterns = [
     path("aksi/<int:pk>/edit/", views.action_edit, name="action_edit"),
     path("pemantauan/", views.monitoring_report, name="monitoring_report"),
     path("pedoman-penilaian/", views.scoring_guide, name="scoring_guide"),
-    path("kriteria-risiko/", views.scoring_guide, name="criteria"),
+    path("penilaian-skor-risiko/", views.scoring_guide, name="criteria"),
+    path("kriteria-risiko/", RedirectView.as_view(pattern_name="risk:criteria", permanent=True)),
     path("perlakuan-risiko/tambah/", views.treatment_create, name="treatment_create"),
     path("perlakuan-risiko/risiko/<riskid:risk_pk>/tambah/", views.treatment_create, name="treatment_create_for_risk"),
     path("perlakuan-risiko/<int:pk>/edit/", views.treatment_edit, name="treatment_edit"),

@@ -1,10 +1,12 @@
 {% extends 'home_base.html' %}
-{% block title %}Surat Masuk - Tambah Surat Masuk{% endblock %}
+{% block title %}{{ document_label }} - Tambah {{ document_label }}{% endblock %}
 {% block content %}
 
 <div class="bg-gray-50/10 p-4 select-none w-full">
+    <h1 class="mb-4 text-xl font-bold text-blue-950">Tambah {{ document_label }}</h1>
     <form id="createDisposisiForm" method="post" enctype="multipart/form-data" novalidate>
         {% csrf_token %}
+        <input type="hidden" name="document_type" value="{{ document_type }}">
         <div id="formReminder"
              class="mb-4 hidden rounded border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800"
              role="alert" tabindex="-1"></div>
@@ -85,7 +87,7 @@
             </div>
 
             <div class="flex items-center">
-                <p class="text-md font-semibold w-60 my-1">Dokumen Surat Masuk</p>
+                <p class="text-md font-semibold w-60 my-1">Dokumen {{ document_label }}</p>
 
                 <div class="flex items-center gap-2 flex-grow">
                     <input
@@ -125,7 +127,7 @@
 
         <br/>
         <div class="fixed bottom-0 left-0 md:left-25 right-0 flex justify-between px-4 py-2 shadow-lg">
-            <a href="{% url 'disposisi:disposisi' %}"
+            <a href="{{ document_list_url }}"
                class="bg-blue-950 text-white font-semibold rounded w-30 h-10 text-md
                       hover:bg-blue-900 flex items-center justify-center">
                 Kembali
@@ -220,7 +222,7 @@
         });
 
         if (!fileInput.files.length) {
-            missingLabels.push('Dokumen surat masuk');
+            missingLabels.push('Dokumen {{ document_label|lower|escapejs }}');
             firstMissingField ||= btnFile;
             btnFile.dataset.createInvalid = 'true';
             btnFile.classList.add('border-red-600', 'ring-1', 'ring-red-600');

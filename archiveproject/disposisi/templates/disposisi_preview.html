@@ -6,6 +6,7 @@
         <title>Disposisi - {{ disposisi.nomor_agenda }}</title>
         <link rel="stylesheet" href="{% static 'css/disposisi_file.css' %}">
         <style>
+            .page { background-color: {{ disposisi.document_paper_color }}; }
             @page {
                 size: A4 portrait;
                 margin: 0;
@@ -24,7 +25,7 @@
 
     <body>
         <nav class="no-print navbar">
-            <div class="navbar-brand">Lembar Disposisi</div>
+            <div class="navbar-brand">Lembar Disposisi {{ disposisi.document_label }}</div>
             <div class="navbar-actions">
                 <button type="button" id="printDisposition" class="navbar-btn" title="Cetak">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"

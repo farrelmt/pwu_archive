@@ -5,10 +5,10 @@
     <meta charset="UTF-8">
     <title>Disposisi</title>
     <style>
-        @page { size: A4 portrait; margin: 0; background: #fff9c4; }
+        @page { size: A4 portrait; margin: 0; background: {{ disposisi.document_paper_color }}; }
         * { box-sizing: border-box; margin: 0; padding: 0; }
-        html, body { width: 210mm; min-height: 297mm; background: #fff9c4; color: #000; font-family: Arial, Helvetica, sans-serif; font-size: 14px; }
-        .page { position: relative; width: 210mm; min-height: 297mm; background: #fff9c4; overflow: visible; }
+        html, body { width: 210mm; min-height: 297mm; background: {{ disposisi.document_paper_color }}; color: #000; font-family: Arial, Helvetica, sans-serif; font-size: 14px; }
+        .page { position: relative; width: 210mm; min-height: 297mm; background: {{ disposisi.document_paper_color }}; overflow: visible; }
         .header { padding: 30px 0 10px; text-align: center; }
         .header h1 { padding: 10px; font-size: 20px; font-weight: 600; letter-spacing: 2px; }
         .grid { display: grid; grid-template-columns: 1fr 1fr; font-size: 15px; }
