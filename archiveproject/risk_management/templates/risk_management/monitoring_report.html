@@ -28,7 +28,7 @@
     <nav class="rw-monitor-nav report-filters" aria-label="Bagian laporan"><a href="#pemantauan">Tabel Pemantauan <span>{{ monitoring_count }}</span></a><a href="#rekap-divisi">Rekap Divisi</a><a href="#risiko-prioritas">Risiko Prioritas <span>{{ priority_risks|length }}</span></a></nav>
 
     <section id="pemantauan" class="rw-monitor-panel report-section">
-        <div class="rw-monitor-section-heading"><div><h2>Formulir Pemantauan Triwulan <span class="rw-count">{{ monitoring_count }}</span></h2><p>Rencana aksi, realisasi, dan penilaian risiko dalam satu tabel.</p></div><span class="rw-monitor-table-hint report-filters">Klik kolom untuk mengurutkan &middot; Geser untuk melihat seluruh kolom &rarr;</span></div>
+        <div class="rw-monitor-section-heading"><div><h2>Formulir Pemantauan {{ quarter_label }}</h2><p>Rencana aksi, realisasi, dan penilaian risiko dalam satu tabel.</p></div><span class="rw-monitor-table-hint report-filters">Klik kolom untuk mengurutkan &middot; Geser untuk melihat seluruh kolom &rarr;</span></div>
         {% include 'risk_management/monitoring_table.html' %}
     </section>
 

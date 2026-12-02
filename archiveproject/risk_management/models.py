@@ -526,6 +526,7 @@ class RiskTreatment(models.Model):
 
 
 class RiskActionPlan(models.Model):
+    NOT_REALIZED_TEXT = "Belum Terealisasi"
     STATUS_CHOICES = [
         ("planned", "Direncanakan"),
         ("in_progress", "Dalam Proses"),
@@ -599,7 +600,8 @@ class RiskActionPlan(models.Model):
 
     @property
     def is_realized(self):
-        return self.status == "completed"
+        realization = (self.realization or "").strip()
+        return bool(realization) and realization.casefold() != self.NOT_REALIZED_TEXT.casefold()
 
     def __str__(self):
         return f"{self.monitoring}: {self.description[:60]}"

@@ -987,7 +987,7 @@ class RiskPermissionTests(TestCase):
         response = self.client.get(reverse("risk:risk_list"), HTTP_HOST="risk.localhost")
         self.assertEqual(response.context["register_summary"], {"total": 2, "priority": 1, "high": 1, "closed": 1})
         self.assertNotContains(response, "Prioritas privat")
-        response = self.client.get(reverse("risk:risk_list"), {"q": "Prioritas terlihat", "status": "closed"}, HTTP_HOST="risk.localhost")
+        response = self.client.get(reverse("risk:risk_list"), {"q": "Prioritas terlihat"}, HTTP_HOST="risk.localhost")
         self.assertEqual(response.context["register_summary"], {"total": 1, "priority": 1, "high": 1, "closed": 1})
         response = self.client.get(reverse("risk:risk_list"), {"q": "Tidak ditemukan"}, HTTP_HOST="risk.localhost")
         self.assertEqual(response.context["register_summary"], {"total": 0, "priority": 0, "high": 0, "closed": 0})
@@ -1017,7 +1017,7 @@ class RiskPermissionTests(TestCase):
                     self.in_details = False
 
         self.client.force_login(self.officer)
-        params = {"q": "operasional", "year": self.risk.created_at.year, "status": "mitigating", "sort": "title", "order": "desc", "page": 2}
+        params = {"q": "operasional", "year": self.risk.created_at.year, "monitoring": "1", "sort": "title", "order": "desc", "page": 2}
         response = self.client.get(reverse("risk:risk_list"), params, HTTP_HOST="risk.localhost")
         controls = RegisterControls()
         controls.feed(response.content.decode())
@@ -1027,10 +1027,48 @@ class RiskPermissionTests(TestCase):
         self.assertNotIn("year", remaining)
         self.assertNotIn("page", remaining)
         self.assertEqual(remaining["q"], ["operasional"])
-        self.assertEqual(remaining["status"], ["mitigating"])
+        self.assertEqual(remaining["monitoring"], ["1"])
         self.assertEqual(remaining["sort"], ["title"])
         self.assertEqual(remaining["order"], ["desc"])
         self.assertEqual(len(response.context["active_filters"]), 3)
+
+    def test_register_monitoring_filter_checks_saved_quarter_for_selected_year(self):
+        older_year = timezone.localdate().year - 1
+        RiskRegister.objects.filter(pk=self.risk.pk).update(
+            created_at=timezone.now() - timedelta(days=365)
+        )
+        RiskMonitoring.objects.create(
+            risk=self.risk, year=timezone.localdate().year, quarter=1,
+            initial_likelihood=2, initial_impact=3, final_likelihood=2, final_impact=2,
+            updated_by=self.officer,
+        )
+        other = RiskRegister.objects.create(
+            division=self.division_a, title="Belum dipantau", category="operational",
+            description="Uraian", cause="Sebab", impact="Dampak", risk_owner="Pemilik",
+            created_by=self.officer, updated_by=self.officer,
+        )
+        for quarter in (1, 2, 3):
+            RiskMonitoring.objects.create(
+                risk=other, year=timezone.localdate().year, quarter=quarter,
+                initial_likelihood=2, initial_impact=3,
+                final_likelihood=2, final_impact=2, updated_by=self.officer,
+            )
+        self.client.force_login(self.officer)
+        url = reverse("risk:risk_list")
+        saved = self.client.get(url, {"monitoring": "1", "year": timezone.localdate().year}, HTTP_HOST="risk.localhost")
+        self.assertEqual({risk.pk for risk in saved.context["page_obj"]}, {self.risk.pk, other.pk})
+        self.assertContains(saved, '<option value="1" selected>Triwulan I</option>', count=1)
+        self.assertNotContains(saved, "Belum diisi</option>")
+        self.assertNotContains(saved, "Sudah diisi</option>")
+        self.assertNotContains(saved, 'name="status"')
+        current_year = self.client.get(url, {"monitoring": "1"}, HTTP_HOST="risk.localhost")
+        self.assertEqual({risk.pk for risk in current_year.context["page_obj"]}, {self.risk.pk, other.pk})
+
+        third_quarter = self.client.get(url, {"monitoring": "3", "year": timezone.localdate().year}, HTTP_HOST="risk.localhost")
+        self.assertEqual([risk.pk for risk in third_quarter.context["page_obj"]], [other.pk])
+        self.assertContains(third_quarter, '<option value="3" selected>Triwulan III</option>', count=1)
+        wrong_year = self.client.get(url, {"monitoring": "1", "year": older_year}, HTTP_HOST="risk.localhost")
+        self.assertEqual(wrong_year.context["page_obj"].paginator.count, 0)
 
     def _risk_with_treatments_payload(self, rows, *, initial=0):
         data = {
@@ -1927,6 +1965,12 @@ class RiskPermissionTests(TestCase):
         self.assertEqual(denied.status_code, 403)
 
     def test_existing_third_quarter_uses_and_saves_its_own_final_impact(self):
+        for quarter in (1, 2):
+            RiskMonitoring.objects.create(
+                risk=self.risk, year=2026, quarter=quarter,
+                initial_likelihood=4, initial_impact=4,
+                final_likelihood=2, final_impact=2, updated_by=self.officer,
+            )
         monitoring = RiskMonitoring.objects.create(
             risk=self.risk, year=2026, quarter=3,
             initial_likelihood=4, initial_impact=4,
@@ -1950,6 +1994,40 @@ class RiskPermissionTests(TestCase):
         page = self.client.get(url, {"monitoring_year": 2026, "monitoring_quarter": 3}, HTTP_HOST="risk.localhost")
         self.assertEqual(page.context["monitoring_rows"][0]["form"]["final_impact"].value(), 2)
         self.assertContains(page, '<output data-score="final">4</output>')
+
+    def test_quarters_must_be_saved_in_order(self):
+        self.client.force_login(self.officer)
+        url = reverse("risk:risk_detail", args=[self.risk.pk])
+
+        def save_quarter(quarter):
+            return self.client.post(url, {
+                "monitoring_year": "2026", "save_quarter": str(quarter),
+                f"q{quarter}-final_likelihood": "2", f"q{quarter}-final_impact": "2",
+                f"q{quarter}-actions-TOTAL_FORMS": "0",
+                f"q{quarter}-actions-INITIAL_FORMS": "0",
+                f"q{quarter}-actions-MIN_NUM_FORMS": "0",
+                f"q{quarter}-actions-MAX_NUM_FORMS": "1000",
+            }, HTTP_HOST="risk.localhost")
+
+        blocked = save_quarter(3)
+        self.assertEqual(blocked.status_code, 200)
+        self.assertContains(blocked, "Simpan Triwulan I, Triwulan II tahun 2026 terlebih dahulu.")
+        self.assertFalse(RiskMonitoring.objects.filter(risk=self.risk, year=2026).exists())
+        self.assertEqual(save_quarter(1).status_code, 302)
+        blocked = save_quarter(3)
+        self.assertContains(blocked, "Simpan Triwulan II tahun 2026 terlebih dahulu.")
+        self.assertFalse(RiskMonitoring.objects.filter(risk=self.risk, year=2026, quarter=3).exists())
+        self.assertEqual(save_quarter(2).status_code, 302)
+        self.assertEqual(save_quarter(3).status_code, 302)
+
+        direct = self.client.post(reverse("risk:monitoring_create", args=[self.risk.pk]), {
+            "year": 2027, "quarter": 3,
+            "initial_likelihood": 2, "initial_impact": 3,
+            "final_likelihood": 2, "final_impact": 2,
+        }, HTTP_HOST="risk.localhost")
+        self.assertEqual(direct.status_code, 200)
+        self.assertContains(direct, "Simpan Triwulan I, Triwulan II tahun 2027 terlebih dahulu.")
+        self.assertFalse(RiskMonitoring.objects.filter(risk=self.risk, year=2027).exists())
 
     def test_risk_urls_encrypt_ids_and_reject_plain_or_modified_ids(self):
         detail_url = reverse("risk:risk_detail", args=[self.risk.pk])
@@ -1995,6 +2073,17 @@ class RiskPermissionTests(TestCase):
                 responsible_person="Petugas", target_date=date, realization=realization,
                 created_by=self.officer, updated_by=self.officer,
             ))
+        second_quarter = RiskMonitoring.objects.create(
+            risk=self.risk, year=2026, quarter=2,
+            initial_likelihood=4, initial_impact=4, final_likelihood=2, final_impact=2,
+            updated_by=self.officer,
+        )
+        previous_actions = [RiskActionPlan.objects.create(
+            monitoring=second_quarter, treatment=action.treatment,
+            description=action.description, responsible_person=action.responsible_person,
+            target_date=action.target_date, realization=action.realization,
+            created_by=self.officer, updated_by=self.officer,
+        ) for action in previous_actions]
         self.client.force_login(self.officer)
         url = reverse("risk:risk_detail", args=[self.risk.pk])
         third_page = self.client.get(url, {"monitoring_year": 2026, "monitoring_quarter": 3}, HTTP_HOST="risk.localhost")
@@ -2026,7 +2115,7 @@ class RiskPermissionTests(TestCase):
         third_quarter = RiskMonitoring.objects.get(risk=self.risk, year=2026, quarter=3)
         saved_actions = list(third_quarter.action_plans.all())
         self.assertEqual([action.description for action in saved_actions], ["Rencana aksi 1", "Rencana aksi 2"])
-        self.assertEqual([action.realization for action in saved_actions], ["Realisasi pertama", "Realisasi baru"])
+        self.assertEqual([action.realization for action in saved_actions], ["Belum Terealisasi", "Realisasi baru"])
         self.assertEqual([action.target_date.isoformat() for action in saved_actions], ["2026-12-31", "2026-01-31"])
         saved_page = self.client.get(url, {"monitoring_year": 2026, "monitoring_quarter": 3}, HTTP_HOST="risk.localhost")
         saved_forms = saved_page.context["monitoring_rows"][0]["action_formset"].forms
@@ -2063,7 +2152,7 @@ class RiskPermissionTests(TestCase):
         self.assertEqual(saved.status_code, 302)
         action = RiskActionPlan.objects.get(monitoring__risk=self.risk, monitoring__year=2026, monitoring__quarter=2)
         self.assertEqual(action.description, "Rencana manual")
-        self.assertEqual(action.realization, "Sudah dimulai")
+        self.assertEqual(action.realization, "Belum Terealisasi")
         self.assertEqual(action.target_date.isoformat(), "2026-03-31")
 
     def test_monitoring_action_rows_follow_risk_treatments(self):
@@ -2150,6 +2239,34 @@ class RiskPermissionTests(TestCase):
             "Perlakuan pertama diperbarui", "Perlakuan kedua", "Perlakuan ketiga",
         ])
 
+    def test_monitoring_does_not_repeat_legacy_unlinked_treatment_plan(self):
+        monitoring = RiskMonitoring.objects.create(
+            risk=self.risk, year=2026, quarter=1,
+            initial_likelihood=2, initial_impact=3,
+            final_likelihood=2, final_impact=2, updated_by=self.officer,
+        )
+        RiskActionPlan.objects.create(
+            monitoring=monitoring, description="  Perbarui   SOP ",
+            responsible_person="Pemilik", realization="Sudah dimulai",
+            created_by=self.officer, updated_by=self.officer,
+        )
+        treatment = RiskTreatment.objects.create(
+            risk=self.risk, action_plan="Perbarui SOP", responsible_person="Pemilik",
+            created_by=self.officer, updated_by=self.officer,
+        )
+        self.client.force_login(self.officer)
+        url = reverse("risk:risk_detail", args=[self.risk.pk])
+        current = self.client.get(url, {"monitoring_year": 2026}, HTTP_HOST="risk.localhost")
+        self.assertEqual(len(current.context["monitoring_rows"][0]["action_formset"].forms), 1)
+
+        next_quarter = self.client.get(
+            url, {"monitoring_year": 2026, "monitoring_quarter": 2}, HTTP_HOST="risk.localhost",
+        )
+        forms = next_quarter.context["monitoring_rows"][0]["action_formset"].forms
+        self.assertEqual(len(forms), 1)
+        self.assertEqual(forms[0].initial["treatment"], treatment.pk)
+        self.assertEqual(forms[0].fields["realization"].widget.attrs["placeholder"], "Sudah dimulai")
+
     def test_monitoring_levels_follow_risk_analysis_and_single_expected_risk(self):
         treatments = [RiskTreatment.objects.create(
             risk=self.risk, action_plan=f"Aksi {number}", expected_likelihood=likelihood,
@@ -2207,6 +2324,11 @@ class RiskPermissionTests(TestCase):
         self.assertEqual((second.initial_likelihood, second.initial_impact), (3, 3))
 
     def test_officer_can_record_quarterly_monitoring(self):
+        RiskMonitoring.objects.create(
+            risk=self.risk, year=2026, quarter=1,
+            initial_likelihood=2, initial_impact=3,
+            final_likelihood=2, final_impact=2, updated_by=self.officer,
+        )
         self.client.force_login(self.officer)
         response = self.client.post(
             reverse("risk:monitoring_create", args=[self.risk.pk]),
@@ -2302,3 +2424,55 @@ class RiskPermissionTests(TestCase):
         self.assertEqual(response.context["totals"]["realized_count"], 1)
         self.assertEqual(response.context["totals"]["realization_percent"], 100)
         self.assertEqual(response.context["totals"]["score_reduction"], -3)
+
+    def test_quarterly_realization_checkbox_controls_report_count(self):
+        self.client.force_login(self.officer)
+        detail_url = reverse("risk:risk_detail", args=[self.risk.pk])
+        payload = {
+            "monitoring_year": "2026", "save_quarter": "1",
+            "q1-final_likelihood": "2", "q1-final_impact": "2",
+            "q1-actions-TOTAL_FORMS": "1", "q1-actions-INITIAL_FORMS": "0",
+            "q1-actions-MIN_NUM_FORMS": "0", "q1-actions-MAX_NUM_FORMS": "1000",
+            "q1-actions-0-description": "Perbarui prosedur",
+            "q1-actions-0-responsible_person": "Petugas",
+        }
+        page = self.client.get(detail_url, {"monitoring_year": 2026}, HTTP_HOST="risk.localhost")
+        self.assertContains(page, "Belum Terealisasi")
+        blank = self.client.post(detail_url, payload, HTTP_HOST="risk.localhost")
+        self.assertEqual(blank.status_code, 302)
+        action = RiskActionPlan.objects.get(monitoring__risk=self.risk, monitoring__quarter=1)
+        self.assertEqual(action.realization, "Belum Terealisasi")
+        saved_page = self.client.get(detail_url, {"monitoring_year": 2026}, HTTP_HOST="risk.localhost")
+        self.assertTrue(saved_page.context["monitoring_rows"][0]["action_formset"].forms[0]["not_realized"].value())
+        self.assertContains(saved_page, 'name="q1-actions-0-not_realized"', count=1)
+        report_url = reverse("risk:monitoring_report")
+        report = self.client.get(report_url, {"year": 2026, "quarter": 1}, HTTP_HOST="risk.localhost")
+        self.assertContains(report, "Formulir Pemantauan Triwulan I")
+        self.assertEqual(report.context["totals"]["realized_count"], 0)
+
+        checked = self.client.post(detail_url, {
+            **payload, "q1-actions-INITIAL_FORMS": "1", "q1-actions-0-id": str(action.pk),
+            "q1-actions-0-not_realized": "on",
+        }, HTTP_HOST="risk.localhost")
+        self.assertEqual(checked.status_code, 302)
+
+        written = self.client.post(detail_url, {
+            **payload, "q1-actions-INITIAL_FORMS": "1",
+            "q1-actions-0-id": str(action.pk),
+            "q1-actions-0-realization": "Prosedur diperbarui",
+        }, HTTP_HOST="risk.localhost")
+        self.assertEqual(written.status_code, 302)
+        action.refresh_from_db()
+        self.assertEqual(action.realization, "Prosedur diperbarui")
+        report = self.client.get(report_url, {"year": 2026, "quarter": 1}, HTTP_HOST="risk.localhost")
+        self.assertEqual(report.context["totals"]["realized_count"], 1)
+        self.assertEqual(report.context["totals"]["realization_percent"], 100)
+
+        RiskActionPlan.objects.filter(pk=action.pk).update(realization="")
+        saved_again = self.client.post(detail_url, {
+            **payload, "q1-actions-INITIAL_FORMS": "1",
+            "q1-actions-0-id": str(action.pk),
+        }, HTTP_HOST="risk.localhost")
+        self.assertEqual(saved_again.status_code, 302)
+        action.refresh_from_db()
+        self.assertEqual(action.realization, "Belum Terealisasi")

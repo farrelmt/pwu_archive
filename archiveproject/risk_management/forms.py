@@ -406,6 +406,8 @@ class RiskMonitoringExcelForm(RiskMonitoringForm):
 
 
 class MonitoringExcelActionForm(forms.ModelForm):
+    not_realized = forms.BooleanField(required=False, label="Belum Terealisasi")
+
     class Meta:
         model = RiskActionPlan
         fields = ["treatment", "description", "realization", "target_date", "responsible_person"]
@@ -418,6 +420,9 @@ class MonitoringExcelActionForm(forms.ModelForm):
 
     def __init__(self, *args, risk=None, **kwargs):
         super().__init__(*args, **kwargs)
+        self._realization_was_empty = bool(self.instance.pk and not self.instance.realization.strip())
+        if not self.is_bound and self.instance.realization.strip().casefold() == RiskActionPlan.NOT_REALIZED_TEXT.casefold():
+            self.initial["not_realized"] = True
         if risk is not None:
             self.fields["treatment"].queryset = risk.treatments.all()
         treatment_value = self.instance.treatment_id or self.initial.get("treatment") or self.data.get(
@@ -440,6 +445,9 @@ class MonitoringExcelActionForm(forms.ModelForm):
 
     def clean(self):
         cleaned = super().clean()
+        realization = (cleaned.get("realization") or "").strip()
+        if cleaned.get("not_realized") or not realization or realization.casefold() == RiskActionPlan.NOT_REALIZED_TEXT.casefold():
+            cleaned["realization"] = RiskActionPlan.NOT_REALIZED_TEXT
         treatment = cleaned.get("treatment")
         if self.instance.pk and self.instance.treatment_id and (
             treatment is None or treatment.pk != self.instance.treatment_id
@@ -448,6 +456,11 @@ class MonitoringExcelActionForm(forms.ModelForm):
         if treatment:
             cleaned["description"] = treatment.action_plan
         return cleaned
+
+    def has_changed(self):
+        return super().has_changed() or bool(
+            self.is_bound and self._realization_was_empty
+        )
 
 
 class BaseMonitoringExcelActionFormSet(BaseInlineFormSet):
