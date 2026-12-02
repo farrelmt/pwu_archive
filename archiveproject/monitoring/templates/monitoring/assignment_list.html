@@ -1,17 +1,85 @@
 {% extends 'monitoring/base.html' %}
 {% block title %}Daftar tugas{% endblock %}
+{% block page_class %}task-list-page{% endblock %}
 {% block content %}
-<div class="page-heading"><div><p class="eyebrow">Semua penugasan</p><h1>Daftar tugas</h1><p class="subtle">Cari tugas dan saring berdasarkan bulan, divisi, atau status.</p></div><a class="primary-button" href="{% url 'monitoring:assignment_create' %}">+ Tugas baru</a></div>
+<div class="page-heading"><div><p class="eyebrow">Semua penugasan</p><h1>Daftar tugas</h1><p class="subtle">Cari tugas dan saring berdasarkan bulan, divisi, status, tanggal mulai, atau target penyelesaian.</p></div><a class="primary-button" href="{% url 'monitoring:assignment_create' %}">+ Tugas baru</a></div>
 <form method="get" class="list-filters" aria-label="Cari dan filter tugas">
     <label>Search<input type="search" name="q" value="{{ search }}" placeholder="Judul, deskripsi, penanggung jawab"></label>
     <label>Bulan<input type="month" name="month" value="{{ month_value }}"></label>
     <label>Divisi<select name="division"><option value="">Semua divisi</option>{% for name in divisions %}<option value="{{ name }}" {% if name == division %}selected{% endif %}>{{ name }}</option>{% endfor %}</select></label>
     <label>Status<select name="status"><option value="">Semua status</option>{% for key, label in statuses %}<option value="{{ key }}" {% if key == status %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
+    <label>Mulai<input type="date" name="start_date" value="{{ start_value }}"></label>
+    <label>Target penyelesaian<input type="date" name="due_date" value="{{ due_value }}"></label>
     <button type="submit" class="primary-button">Tampilkan</button><a class="secondary-button" href="{% url 'monitoring:assignment_list' %}">Reset</a>
 </form>
-<div class="table-wrap"><table class="task-table"><thead><tr><th>Tugas</th><th>Divisi</th><th>Penanggung jawab</th><th>Bulan asal</th><th>Tenggat</th><th>Checklist</th><th>Status</th></tr></thead><tbody>
-    {% for assignment in page %}<tr><td><a href="{% url 'monitoring:assignment_detail' assignment.public_id %}">{{ assignment.title }}</a>{% if assignment.description %}<small>{{ assignment.description|truncatechars:85 }}</small>{% endif %}</td><td>{{ assignment.division }}</td><td>{{ assignment.responsible.get_full_name|default:assignment.responsible.username }}</td><td>{{ assignment.month|date:'F Y' }}</td><td>{{ assignment.due_date|date:'d M Y' }}{% if assignment.is_overdue %}<small class="overdue-label">Terlambat</small>{% endif %}</td><td>{{ assignment.checklist_done }}/{{ assignment.checklist_total }}</td><td>{{ assignment.get_status_display }}</td></tr>
-    {% empty %}<tr><td colspan="7" class="empty-table">Tidak ada tugas yang cocok.</td></tr>{% endfor %}
+<div class="task-table-scroll-controls" data-task-scroll-controls hidden><span>Geser tabel ke kanan atau kiri</span><div class="task-table-scroll-buttons"><button type="button" data-task-scroll="-1" aria-label="Geser tabel daftar tugas ke kiri" aria-controls="task-list-scroll">&larr;</button><button type="button" data-task-scroll="1" aria-label="Geser tabel daftar tugas ke kanan" aria-controls="task-list-scroll">&rarr;</button></div></div>
+<div id="task-list-scroll" class="table-wrap task-list-scroll" role="region" aria-label="Tabel daftar tugas" tabindex="0"><table class="task-table task-list-table"><colgroup><col class="task-col-number"><col class="task-col-date"><col class="task-col-description"><col class="task-col-start"><col class="task-col-status"><col class="task-col-progress"><col class="task-col-steps"><col class="task-col-due"><col class="task-col-notes"></colgroup><thead><tr><th scope="col">No</th><th scope="col">Tanggal</th><th scope="col">Uraian Pekerjaan</th><th scope="col">Mulai</th><th scope="col">Status</th><th scope="col">Progress</th><th scope="col">Langkah Penyelesaian</th><th scope="col">Target Penyelesaian</th><th scope="col">Keterangan</th></tr></thead><tbody>
+    {% for assignment in page %}<tr>
+        <td>{{ page.start_index|add:forloop.counter0 }}</td>
+        <td>{{ assignment.created_at|date:'d M Y' }}</td>
+        <td><a href="{% url 'monitoring:assignment_detail' assignment.public_id %}">{{ assignment.title }}</a>{% if assignment.description %}<small>{{ assignment.description }}</small>{% endif %}<small>{{ assignment.division }} · {{ assignment.month|date:'F Y' }}</small><small>{{ assignment.responsible.get_full_name|default:assignment.responsible.username }}{% if assignment.primary_responsibility %}: {{ assignment.primary_responsibility }}{% endif %}</small>{% for row in assignment.collaborators.all %}<small>{{ row.user.get_full_name|default:row.user.username }}: {{ row.responsibility }}</small>{% endfor %}</td>
+        <td>{{ assignment.start_date|date:'d M Y' }}</td>
+        <td><span class="task-list-status task-list-status-{{ assignment.status }}">{{ assignment.get_status_display }}</span></td>
+        <td><span class="task-list-progress-label">{{ assignment.progress_percent }}% <small>({{ assignment.checklist_done }}/{{ assignment.checklist_total }})</small></span><div class="task-list-progress" role="progressbar" aria-label="Progress {{ assignment.title }}" aria-valuenow="{{ assignment.progress_percent }}" aria-valuemin="0" aria-valuemax="100"><span style="width: {{ assignment.progress_percent }}%"></span></div></td>
+        <td>{% for entry in assignment.resolution_entries.all %}<div class="task-list-resolution"><time datetime="{{ entry.performed_on|date:'Y-m-d' }}">{{ entry.performed_on|date:'d M Y' }}</time><span>{{ entry.description|linebreaksbr }}</span></div>{% empty %}<span class="task-list-empty">Belum ada langkah penyelesaian.</span>{% endfor %}</td>
+        <td>{{ assignment.due_date|date:'d M Y' }}{% if assignment.is_overdue %}<small class="overdue-label">Terlambat</small>{% endif %}</td>
+        <td class="task-list-notes">{{ assignment.notes|default:'—'|linebreaksbr }}</td>
+    </tr>
+    {% empty %}<tr><td colspan="9" class="empty-table">Tidak ada tugas yang cocok.</td></tr>{% endfor %}
 </tbody></table></div>
 {% if page.has_other_pages %}<nav class="pagination" aria-label="Halaman daftar tugas">{% if page.has_previous %}<a href="?{% if filter_query %}{{ filter_query }}&amp;{% endif %}page={{ page.previous_page_number }}">Sebelumnya</a>{% endif %}<span>Halaman {{ page.number }} dari {{ page.paginator.num_pages }}</span>{% if page.has_next %}<a href="?{% if filter_query %}{{ filter_query }}&amp;{% endif %}page={{ page.next_page_number }}">Berikutnya</a>{% endif %}</nav>{% endif %}
 {% endblock %}
+{% block scripts %}<script nonce="{{ request.csp_nonce }}">
+(() => {
+    const area = document.getElementById('task-list-scroll');
+    const controls = document.querySelector('[data-task-scroll-controls]');
+    if (!area || !controls) return;
+    const table = area.querySelector('table');
+    const floating = document.createElement('div');
+    const floatingControls = controls.cloneNode(true);
+    const floatingTable = document.createElement('table');
+    floating.className = 'task-sticky-header';
+    floating.hidden = true;
+    floatingControls.removeAttribute('data-task-scroll-controls');
+    floatingTable.className = table.className;
+    floatingTable.setAttribute('aria-hidden', 'true');
+    floatingTable.append(table.querySelector('colgroup').cloneNode(true), table.tHead.cloneNode(true));
+    floating.append(floatingControls, floatingTable);
+    document.body.append(floating);
+    const buttons = [...controls.querySelectorAll('[data-task-scroll]'),
+        ...floatingControls.querySelectorAll('[data-task-scroll]')];
+    function updateFloatingHeader() {
+        const areaRect = area.getBoundingClientRect();
+        const headerRect = table.tHead.querySelector('th').getBoundingClientRect();
+        floating.hidden = headerRect.bottom > 0;
+        if (floating.hidden) return;
+        floating.style.left = `${areaRect.left}px`;
+        floating.style.width = `${areaRect.width}px`;
+        floatingTable.style.width = `${table.getBoundingClientRect().width}px`;
+        floatingTable.style.transform = `translateX(${-area.scrollLeft}px)`;
+    }
+    function updateControls() {
+        const end = Math.max(0, area.scrollWidth - area.clientWidth);
+        controls.hidden = end <= 1;
+        floatingControls.hidden = controls.hidden;
+        for (const button of buttons) {
+            button.disabled = Number(button.dataset.taskScroll) < 0
+                ? area.scrollLeft <= 1 : area.scrollLeft >= end - 1;
+        }
+        updateFloatingHeader();
+    }
+    for (const button of buttons) {
+        button.addEventListener('click', () => area.scrollBy({
+            left: Number(button.dataset.taskScroll) * Math.max(320, area.clientWidth * .75),
+            behavior: 'smooth',
+        }));
+    }
+    area.addEventListener('scroll', updateControls, {passive: true});
+    window.addEventListener('resize', updateControls);
+    window.addEventListener('scroll', updateFloatingHeader, {passive: true});
+    document.addEventListener('scroll', updateFloatingHeader, {capture: true, passive: true});
+    setInterval(updateFloatingHeader, 150);
+    if ('ResizeObserver' in window) new ResizeObserver(updateControls).observe(area);
+    updateControls();
+})();
+</script>{% endblock %}

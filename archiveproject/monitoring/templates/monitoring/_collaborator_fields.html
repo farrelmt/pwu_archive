@@ -1,0 +1,20 @@
+<div class="collaborator-editor" data-collaborator-editor>
+    <input type="hidden" name="collaborators_present" value="1" form="{{ owner_form }}">
+    <p class="collaborator-help">Tambahkan orang lain dan jelaskan bagian pekerjaan masing-masing.</p>
+    {% if collaborator_error %}<small class="field-error">{{ collaborator_error }}</small>{% endif %}
+    <div data-collaborator-rows>
+        {% for row in collaborator_rows %}
+        <div class="collaborator-row">
+            <select name="collaborator_user" form="{{ owner_form }}" aria-label="Penanggung jawab tambahan"><option value="">Pilih pengguna</option>{% for user in collaborator_users %}<option value="{{ user.pk }}" {% if row.0 == user.pk|stringformat:'s' %}selected{% endif %}>{{ user.get_full_name|default:user.username }} ({{ user.username }})</option>{% endfor %}</select>
+            <input name="collaborator_responsibility" form="{{ owner_form }}" value="{{ row.1 }}" maxlength="220" placeholder="Tanggung jawab orang ini" aria-label="Tanggung jawab tambahan">
+            <button type="button" class="secondary-button" data-remove-collaborator aria-label="Hapus penanggung jawab">Hapus</button>
+        </div>
+        {% endfor %}
+    </div>
+    <button type="button" class="secondary-button" data-add-collaborator>+ Tambah penanggung jawab</button>
+    <template data-collaborator-template><div class="collaborator-row">
+        <select name="collaborator_user" form="{{ owner_form }}" aria-label="Penanggung jawab tambahan"><option value="">Pilih pengguna</option>{% for user in collaborator_users %}<option value="{{ user.pk }}">{{ user.get_full_name|default:user.username }} ({{ user.username }})</option>{% endfor %}</select>
+        <input name="collaborator_responsibility" form="{{ owner_form }}" maxlength="220" placeholder="Tanggung jawab orang ini" aria-label="Tanggung jawab tambahan">
+        <button type="button" class="secondary-button" data-remove-collaborator aria-label="Hapus penanggung jawab">Hapus</button>
+    </div></template>
+</div>

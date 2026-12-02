@@ -7,7 +7,7 @@ from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import Assignment, ChecklistGroup, ChecklistItem
+from .models import Assignment, AssignmentCollaborator, ChecklistGroup, ChecklistItem, ResolutionEntry
 
 
 @override_settings(
@@ -40,6 +40,36 @@ class MonitoringTests(TestCase):
         self.assertContains(carried, "Laporan aset")
         self.assertContains(carried, "Lanjutan dari November 2026")
         self.assertEqual(self.client.get(url, {"month": "bad"}, HTTP_HOST="monitor.localhost").status_code, 404)
+
+    def test_multiple_responsible_users_and_their_work(self):
+        self.client.force_login(self.creator)
+        payload = {
+            "title": "Rencana kerja", "description": "Koordinasi tim", "notes": "",
+            "month": "2026-11", "start_date": "2026-11-02", "due_date": "2026-11-20",
+            "division": "Divisi Aset", "responsible": str(self.responsible.pk),
+            "primary_responsibility": "Menyusun laporan", "status": "todo",
+            "collaborators_present": "1", "collaborator_user": [str(self.other.pk)],
+            "collaborator_responsibility": ["Memeriksa data"],
+        }
+        response = self.client.post(reverse("monitoring:assignment_create"), payload, HTTP_HOST="monitor.localhost")
+        self.assertEqual(response.status_code, 302)
+        task = Assignment.objects.get(title="Rencana kerja")
+        self.assertEqual(task.primary_responsibility, "Menyusun laporan")
+        self.assertEqual(list(task.collaborators.values_list("user_id", "responsibility")), [(self.other.pk, "Memeriksa data")])
+        detail_url = reverse("monitoring:assignment_detail", args=[task.public_id])
+        self.assertContains(self.client.get(detail_url, HTTP_HOST="monitor.localhost"), "Memeriksa data")
+        self.assertContains(self.client.get(reverse("monitoring:assignment_list"), {"q": self.other.username}, HTTP_HOST="monitor.localhost"), "Rencana kerja")
+
+        payload["collaborator_user"] = [str(self.responsible.pk)]
+        invalid = self.client.post(detail_url, payload, HTTP_HOST="monitor.localhost")
+        self.assertEqual(invalid.status_code, 200)
+        self.assertContains(invalid, "hanya boleh ditambahkan sekali")
+        self.assertEqual(task.collaborators.count(), 1)
+
+        payload["collaborator_user"] = []
+        payload["collaborator_responsibility"] = []
+        self.assertEqual(self.client.post(detail_url, payload, HTTP_HOST="monitor.localhost").status_code, 302)
+        self.assertEqual(task.collaborators.count(), 0)
 
     def test_task_links_use_opaque_public_id(self):
         self.client.force_login(self.other)
@@ -74,10 +104,11 @@ class MonitoringTests(TestCase):
         self.assertNotContains(edit_detail, 'Isi checklist')
         self.assertNotContains(edit_detail, 'Nama grup baru')
         self.assertNotContains(edit_detail, 'class="task-editor-content"')
-        self.assertEqual(edit_detail.content.count(b'class="task-main-panel'), 1)
+        self.assertEqual(edit_detail.content.count(b'class="task-main-panel task-edit-mode"'), 1)
+        self.assertContains(edit_detail, 'id="langkah-penyelesaian"')
         self.assertRedirects(self.client.get(edit_url, HTTP_HOST="monitor.localhost"), f"{detail_url}?edit=1#edit-tugas", fetch_redirect_response=False)
         payload = {
-            "title": "Laporan aset diperbarui", "description": "Catatan baru", "month": "2026-11",
+            "title": "Laporan aset diperbarui", "description": "Catatan baru", "notes": "Menunggu verifikasi", "month": "2026-11",
             "start_date": "2026-11-02", "due_date": "2026-11-20", "division": "Divisi Aset",
             "responsible": self.responsible.pk, "status": "doing",
         }
@@ -86,6 +117,7 @@ class MonitoringTests(TestCase):
         self.assignment.refresh_from_db()
         self.assertEqual(self.assignment.title, "Laporan aset diperbarui")
         self.assertEqual(self.assignment.status, "doing")
+        self.assertEqual(self.assignment.notes, "Menunggu verifikasi")
         payload["due_date"] = "2026-11-01"
         invalid = self.client.post(detail_url, payload, HTTP_HOST="monitor.localhost")
         self.assertEqual(invalid.status_code, 200)
@@ -219,6 +251,86 @@ class MonitoringTests(TestCase):
         hidden = self.client.get(url, {"q": "laporan", "division": "Divisi Keuangan"}, HTTP_HOST="monitor.localhost")
         self.assertNotContains(hidden, "Laporan aset")
         self.assertEqual(self.client.get(url, {"status": "invalid"}, HTTP_HOST="monitor.localhost").status_code, 404)
+
+    def test_task_list_filters_start_and_target_dates(self):
+        other = Assignment.objects.create(
+            title="Tugas lain", month=date(2026, 11, 1),
+            start_date=date(2026, 11, 3), due_date=date(2026, 11, 25),
+            division="Divisi Aset", responsible=self.responsible, created_by=self.creator,
+        )
+        self.client.force_login(self.other)
+        url = reverse("monitoring:assignment_list")
+
+        def ids(params):
+            response = self.client.get(url, params, HTTP_HOST="monitor.localhost")
+            self.assertEqual(response.status_code, 200)
+            return [item.pk for item in response.context["page"]]
+
+        self.assertEqual(ids({"start_date": "2026-11-02"}), [self.assignment.pk])
+        self.assertEqual(ids({"due_date": "2026-11-25"}), [other.pk])
+        self.assertEqual(ids({"start_date": "2026-11-02", "due_date": "2026-11-20"}), [self.assignment.pk])
+        page = self.client.get(url, {"progress": "complete", "completed_date": "2026-11-18"}, HTTP_HOST="monitor.localhost")
+        self.assertEqual({item.pk for item in page.context["page"]}, {self.assignment.pk, other.pk})
+        self.assertNotContains(page, 'name="progress"')
+        self.assertNotContains(page, 'name="completed_date"')
+        self.assertNotIn("progress=", page.context["filter_query"])
+        self.assertNotIn("completed_date=", page.context["filter_query"])
+        for invalid in ({"start_date": "bad"}, {"due_date": "2026-02-30"}):
+            self.assertEqual(self.client.get(url, invalid, HTTP_HOST="monitor.localhost").status_code, 404)
+
+    def test_task_list_and_detail_show_requested_fields_and_checklist_progress(self):
+        self.assignment.notes = "Menunggu persetujuan pimpinan"
+        self.assignment.save(update_fields=["notes"])
+        ChecklistItem.objects.create(assignment=self.assignment, group=self.group, text="Periksa data", is_done=True)
+        ChecklistItem.objects.create(assignment=self.assignment, group=self.group, text="Kirim laporan")
+        ResolutionEntry.objects.create(
+            assignment=self.assignment, performed_on=date(2026, 11, 5),
+            description="Verifikasi data aset", created_by=self.other,
+        )
+        self.client.force_login(self.other)
+
+        listing = self.client.get(reverse("monitoring:assignment_list"), HTTP_HOST="monitor.localhost")
+        html = listing.content.decode()
+        headers = ["No", "Tanggal", "Uraian Pekerjaan", "Mulai", "Status", "Progress",
+                   "Langkah Penyelesaian", "Target Penyelesaian", "Keterangan"]
+        self.assertEqual([part.split("</th>")[0].split(">")[-1] for part in html.split("<th scope=\"col\">")[1:]], headers)
+        self.assertContains(listing, "50%")
+        self.assertContains(listing, "Verifikasi data aset")
+        self.assertContains(listing, "05 Nov 2026")
+        self.assertNotContains(listing, "Periksa data")
+        self.assertContains(listing, "Menunggu persetujuan pimpinan")
+        self.assertContains(listing, 'colspan="9"', count=0)
+
+        detail_url = reverse("monitoring:assignment_detail", args=[self.assignment.public_id])
+        detail = self.client.get(detail_url, HTTP_HOST="monitor.localhost")
+        for label in headers[1:]:
+            self.assertContains(detail, label)
+        self.assertContains(detail, "Progress 50%")
+        self.assertContains(detail, "Periksa data")
+        self.assertContains(detail, "Kirim laporan")
+        edit = self.client.get(detail_url, {"edit": "1"}, HTTP_HOST="monitor.localhost")
+        self.assertContains(edit, 'name="notes"')
+        self.assertContains(edit, 'value="2026-11-02"')
+
+    def test_resolution_entries_can_be_added_edited_and_deleted(self):
+        self.client.force_login(self.other)
+        detail_url = reverse("monitoring:assignment_detail", args=[self.assignment.public_id])
+        add_url = reverse("monitoring:resolution_add", args=[self.assignment.public_id])
+        self.assertEqual(self.client.get(add_url, HTTP_HOST="monitor.localhost").status_code, 405)
+        self.assertEqual(self.client.post(add_url, {"performed_on": "2026-11-06", "description": "  Cek dokumen  "}, HTTP_HOST="monitor.localhost").status_code, 302)
+        entry = ResolutionEntry.objects.get(assignment=self.assignment)
+        self.assertEqual(entry.description, "Cek dokumen")
+        self.assertEqual(entry.created_by, self.other)
+        self.assertContains(self.client.get(detail_url, HTTP_HOST="monitor.localhost"), "Cek dokumen")
+        edit_url = reverse("monitoring:resolution_edit", args=[self.assignment.public_id, entry.pk])
+        self.assertEqual(self.client.post(edit_url, {"performed_on": "2026-11-07", "description": "Kirim dokumen"}, HTTP_HOST="monitor.localhost").status_code, 302)
+        entry.refresh_from_db()
+        self.assertEqual((entry.performed_on, entry.description), (date(2026, 11, 7), "Kirim dokumen"))
+        self.assertEqual(self.client.post(add_url, {"performed_on": "bad", "description": ""}, HTTP_HOST="monitor.localhost").status_code, 302)
+        self.assertEqual(ResolutionEntry.objects.filter(assignment=self.assignment).count(), 1)
+        delete_url = reverse("monitoring:resolution_delete", args=[self.assignment.public_id, entry.pk])
+        self.assertEqual(self.client.post(delete_url, HTTP_HOST="monitor.localhost").status_code, 302)
+        self.assertFalse(ResolutionEntry.objects.filter(pk=entry.pk).exists())
 
     def test_active_members_can_update_status(self):
         url = reverse("monitoring:assignment_status", args=[self.assignment.public_id])

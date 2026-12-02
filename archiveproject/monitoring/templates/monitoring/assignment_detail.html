@@ -1,8 +1,10 @@
 {% extends 'monitoring/base.html' %}
+{% load static %}
 {% block title %}{{ assignment.title }}{% endblock %}
+{% block page_class %}task-detail-page{% if editor_open %} is-editing{% endif %}{% endblock %}
 {% block content %}
 <div class="task-detail-actions">
-    <a class="back-link" href="{{ back_url }}">← Kembali ke papan</a>
+    <div class="task-action-context"><a class="back-link" href="{{ back_url }}">← Kembali ke papan</a>{% if editor_open %}<span class="task-edit-indicator">Mode edit</span>{% endif %}</div>
     {% if editor_open %}<div class="task-edit-actions"><button class="primary-button task-edit-primary" type="submit" form="assignment-edit-form">Simpan tugas</button><a class="secondary-button task-edit-primary" href="{% url 'monitoring:assignment_detail' assignment.public_id %}">Selesai mengedit</a><form method="post" action="{% url 'monitoring:assignment_delete' assignment.public_id %}" class="task-delete-form" data-confirm="Hapus tugas ini beserta semua checklist-nya?">{% csrf_token %}<button class="task-delete-button" type="submit">Hapus tugas</button></form></div>
     {% else %}<a class="primary-button task-edit-primary" href="?edit=1">Edit Tugas &amp; Checklist</a>{% endif %}
 </div>
@@ -15,14 +17,15 @@
     <div class="task-hero-top">
         <span class="task-kicker">Detail penugasan · {{ assignment.month|date:'F Y' }}</span>
     </div>
-    <h1>{% if editor_open %}<label class="sr-only" for="{{ form.title.id_for_label }}">Tugas</label>{{ form.title }}{% else %}{{ assignment.title }}{% endif %}</h1>
+    <p class="task-hero-field-label">Uraian Pekerjaan</p>
+    <h1>{% if editor_open %}<label class="sr-only" for="{{ form.title.id_for_label }}">Uraian Pekerjaan</label>{{ form.title }}{% else %}{{ assignment.title }}{% endif %}</h1>
     {% if editor_open %}{% for error in form.title.errors %}<small class="task-field-error">{{ error }}</small>{% endfor %}{% endif %}
     <div class="task-tags">
         {% if editor_open %}
-        <label class="sr-only" for="{{ form.status.id_for_label }}">Status</label>{{ form.status }}
-        <label class="sr-only" for="{{ form.division.id_for_label }}">Divisi</label>{{ form.division }}
+        <label class="task-tag-field" for="{{ form.status.id_for_label }}"><span>Status</span>{{ form.status }}</label>
+        <label class="task-tag-field" for="{{ form.division.id_for_label }}"><span>Divisi</span>{{ form.division }}</label>
         {% else %}
-        <span class="task-status task-status-{{ assignment.status }}">{{ assignment.get_status_display }}</span>
+        <span class="task-status task-status-{{ assignment.status }}"><span class="sr-only">Status: </span>{{ assignment.get_status_display }}</span>
         <span class="task-tag">{{ assignment.division }}</span>
         {% endif %}
         {% if assignment.is_overdue %}<span class="task-tag task-tag-overdue">Terlambat</span>{% endif %}
@@ -30,13 +33,30 @@
     {% if editor_open %}{% for error in form.status.errors %}<small class="task-field-error">{{ error }}</small>{% endfor %}{% for error in form.division.errors %}<small class="task-field-error">{{ error }}</small>{% endfor %}{% endif %}
     <div class="task-hero-bottom">
         <span>Dibuat oleh <strong>{{ assignment.created_by.get_full_name|default:assignment.created_by.username }}</strong> · {{ assignment.created_at|date:'d M Y' }}</span>
-        <span>Tenggat <strong>{{ assignment.due_date|date:'d M Y' }}</strong></span>
+        <span>Target Penyelesaian <strong>{{ assignment.due_date|date:'d M Y' }}</strong></span>
     </div>
 </section>
 
+{% if editor_open %}
+<section class="task-team-panel" aria-labelledby="task-team-heading">
+    <div class="task-team-heading"><div><p class="task-section-label">Pembagian pekerjaan</p><h2 id="task-team-heading">Tim dan tanggung jawab</h2></div><p>Pilih orang yang bertanggung jawab dan tulis bagian pekerjaannya.</p></div>
+    <div class="task-lead-fields">
+        <label for="{{ form.responsible.id_for_label }}">Penanggung jawab utama {{ form.responsible }}{% for error in form.responsible.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</label>
+        <label for="{{ form.primary_responsibility.id_for_label }}">Tanggung jawab utama {{ form.primary_responsibility }}{% for error in form.primary_responsibility.errors %}<small class="field-error">{{ error }}</small>{% endfor %}</label>
+    </div>
+    <details class="task-team-additional" {% if collaborator_error %}open{% endif %}>
+        <summary><span>Penanggung jawab tambahan</span><span class="task-team-count" data-collaborator-count>{{ collaborator_rows|length }} orang</span></summary>
+        {% include 'monitoring/_collaborator_fields.html' with owner_form='assignment-edit-form' %}
+    </details>
+</section>
+{% endif %}
+
 <div class="task-detail-layout">
+    <div class="task-detail-main">
     <section id="edit-tugas" class="task-main-panel {% if editor_open %}task-edit-mode{% endif %}" aria-label="Daftar pekerjaan">
-        <div class="task-panel-heading"><span class="task-count">{{ checklist_done }} / {{ checklist_items|length }} selesai</span></div>
+        <div class="task-panel-heading"><h2>Progress</h2><span class="task-count">{{ checklist_done }} / {{ checklist_items|length }} selesai</span></div>
+        {% if editor_open %}<p class="task-edit-help">Setiap checklist dan langkah memiliki tombol Simpan sendiri.</p>{% endif %}
+        <p class="task-progress-label">Progress {{ checklist_progress }}%</p>
         <div class="task-progress-track" role="progressbar" aria-label="Progres checklist" aria-valuenow="{{ checklist_done }}" aria-valuemin="0" aria-valuemax="{{ checklist_items|length }}"><span style="width: {{ checklist_progress }}%"></span></div>
 
         {% for group in checklist_groups %}
@@ -69,15 +89,48 @@
         {% if editor_open %}<form method="post" action="{% url 'monitoring:checklist_group_add' assignment.public_id %}" class="task-add-checklist">{% csrf_token %}<button type="submit">+ Checklist</button></form>{% endif %}
     </section>
 
+    <section id="langkah-penyelesaian" class="task-main-panel task-resolution-panel" aria-labelledby="resolution-heading">
+        <div class="task-panel-heading"><div><p class="task-section-label">Catatan pekerjaan</p><h2 id="resolution-heading">Langkah Penyelesaian</h2></div><span class="task-count">{{ assignment.resolution_entries.all|length }} catatan</span></div>
+        <p class="task-resolution-help">Catat tanggal dan pekerjaan yang sudah dilakukan.</p>
+        <div class="task-resolution-list">
+            {% for entry in assignment.resolution_entries.all %}
+            <article class="task-resolution-entry">
+                {% if editor_open %}
+                <form id="resolution-edit-{{ entry.pk }}" method="post" action="{% url 'monitoring:resolution_edit' assignment.public_id entry.pk %}" class="task-resolution-edit">{% csrf_token %}
+                    <label>Tanggal<input type="date" name="performed_on" value="{{ entry.performed_on|date:'Y-m-d' }}" required></label>
+                    <label>Yang dilakukan<textarea name="description" rows="2" maxlength="1000" required>{{ entry.description }}</textarea></label>
+                    <button type="submit" class="secondary-button">Simpan</button>
+                </form>
+                <form method="post" action="{% url 'monitoring:resolution_delete' assignment.public_id entry.pk %}" class="task-delete-form" data-confirm="Hapus catatan langkah penyelesaian ini?">{% csrf_token %}<button type="submit" class="task-remove-link">Hapus catatan</button></form>
+                {% else %}
+                <time datetime="{{ entry.performed_on|date:'Y-m-d' }}">{{ entry.performed_on|date:'d M Y' }}</time>
+                <div class="task-resolution-text">{{ entry.description|linebreaksbr }}</div>
+                <small>Dicatat oleh {{ entry.created_by.get_full_name|default:entry.created_by.username }}</small>
+                {% endif %}
+            </article>
+            {% empty %}<p class="task-resolution-empty">Belum ada langkah penyelesaian yang dicatat.</p>{% endfor %}
+        </div>
+        {% if can_edit %}<form method="post" action="{% url 'monitoring:resolution_add' assignment.public_id %}" class="task-resolution-add">{% csrf_token %}
+            <label for="{{ resolution_form.performed_on.id_for_label }}">Tanggal{{ resolution_form.performed_on }}</label>
+            <label for="{{ resolution_form.description.id_for_label }}">Yang dilakukan{{ resolution_form.description }}</label>
+            <button type="submit" class="primary-button">+ Tambah langkah</button>
+        </form>{% endif %}
+    </section>
+    </div>
+
     <aside class="task-side">
         <section class="task-side-panel"><p class="task-section-label">Catatan</p><h2>Deskripsi</h2>{% if editor_open %}<label class="sr-only" for="{{ form.description.id_for_label }}">Deskripsi</label>{{ form.description }}{% for error in form.description.errors %}<small class="field-error">{{ error }}</small>{% endfor %}{% else %}<div class="detail-description">{{ assignment.description|default:'Belum ada deskripsi.'|linebreaks }}</div>{% endif %}</section>
+        <section class="task-side-panel"><p class="task-section-label">Catatan tambahan</p><h2>Keterangan</h2>{% if editor_open %}<label class="sr-only" for="{{ form.notes.id_for_label }}">Keterangan</label>{{ form.notes }}{% for error in form.notes.errors %}<small class="field-error">{{ error }}</small>{% endfor %}{% else %}<div class="detail-description">{{ assignment.notes|default:'Belum ada keterangan.'|linebreaks }}</div>{% endif %}</section>
         <section class="task-side-panel"><p class="task-section-label">Informasi</p><h2>Rincian tugas</h2><dl class="task-facts">
-            <div><dt>Penanggung jawab</dt><dd>{% if editor_open %}{{ form.responsible }}{% for error in form.responsible.errors %}<small class="field-error">{{ error }}</small>{% endfor %}{% else %}{{ assignment.responsible.get_full_name|default:assignment.responsible.username }}{% endif %}</dd></div>
-            <div><dt>Tanggal mulai</dt><dd>{% if editor_open %}{{ form.start_date }}{% for error in form.start_date.errors %}<small class="field-error">{{ error }}</small>{% endfor %}{% else %}{{ assignment.start_date|date:'d M Y' }}{% endif %}</dd></div>
-            <div><dt>Tenggat waktu</dt><dd>{% if editor_open %}{{ form.due_date }}{% for error in form.due_date.errors %}<small class="field-error">{{ error }}</small>{% endfor %}{% else %}{{ assignment.due_date|date:'d M Y' }}{% endif %}</dd></div>
+            <div><dt>Tanggal</dt><dd>{{ assignment.created_at|date:'d M Y' }}</dd></div>
+            {% if not editor_open %}<div><dt>Penanggung jawab utama</dt><dd>{{ assignment.responsible.get_full_name|default:assignment.responsible.username }}{% if assignment.primary_responsibility %}<small class="responsibility-detail">{{ assignment.primary_responsibility }}</small>{% endif %}</dd></div>
+            <div><dt>Penanggung jawab tambahan</dt><dd>{% for row in assignment.collaborators.all %}<span class="collaborator-detail"><strong>{{ row.user.get_full_name|default:row.user.username }}</strong><small class="responsibility-detail">{{ row.responsibility }}</small></span>{% empty %}Belum ada.{% endfor %}</dd></div>{% endif %}
+            <div><dt>Mulai</dt><dd>{% if editor_open %}{{ form.start_date }}{% for error in form.start_date.errors %}<small class="field-error">{{ error }}</small>{% endfor %}{% else %}{{ assignment.start_date|date:'d M Y' }}{% endif %}</dd></div>
+            <div><dt>Target Penyelesaian</dt><dd>{% if editor_open %}{{ form.due_date }}{% for error in form.due_date.errors %}<small class="field-error">{{ error }}</small>{% endfor %}{% else %}{{ assignment.due_date|date:'d M Y' }}{% endif %}</dd></div>
             <div><dt>Bulan kerja</dt><dd>{% if editor_open %}{{ form.month }}{% for error in form.month.errors %}<small class="field-error">{{ error }}</small>{% endfor %}{% else %}{{ assignment.month|date:'F Y' }}{% endif %}</dd></div>
         </dl></section>
     </aside>
 </div>
+{% if editor_open %}<div class="task-edit-footer"><span>Perubahan rincian tugas disimpan dengan tombol ini.</span><button type="submit" form="assignment-edit-form" class="primary-button">Simpan tugas</button></div>{% endif %}
 {% endblock %}
-{% block scripts %}{% if editor_open %}<script nonce="{{ request.csp_nonce }}">document.querySelectorAll('.task-delete-form').forEach(form => form.addEventListener('submit', event => { if (!window.confirm(form.dataset.confirm)) event.preventDefault(); }));const title=document.getElementById('id_title');if(title){const fitTitle=()=>{title.style.height='auto';title.style.height=`${title.scrollHeight}px`;};title.addEventListener('input',fitTitle);window.addEventListener('resize',fitTitle);fitTitle();}</script>{% endif %}{% endblock %}
+{% block scripts %}{% if editor_open %}<script nonce="{{ request.csp_nonce }}">document.querySelectorAll('.task-delete-form').forEach(form => form.addEventListener('submit', event => { if (!window.confirm(form.dataset.confirm)) event.preventDefault(); }));const title=document.getElementById('id_title');if(title){const fitTitle=()=>{title.style.height='auto';title.style.height=`${title.scrollHeight}px`;};title.addEventListener('input',fitTitle);window.addEventListener('resize',fitTitle);fitTitle();}</script><script nonce="{{ request.csp_nonce }}" src="{% static 'monitoring/collaborators.js' %}" defer></script>{% endif %}{% endblock %}

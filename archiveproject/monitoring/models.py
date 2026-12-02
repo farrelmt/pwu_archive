@@ -22,6 +22,7 @@ class Assignment(models.Model):
     title = models.CharField("Tugas", max_length=220)
     public_id = models.UUIDField(default=uuid.uuid4, unique=True, editable=False)
     description = models.TextField("Deskripsi", blank=True)
+    notes = models.TextField("Keterangan", blank=True)
     month = models.DateField("Bulan kerja", default=current_month)
     start_date = models.DateField("Tanggal mulai")
     due_date = models.DateField("Tenggat waktu")
@@ -33,6 +34,7 @@ class Assignment(models.Model):
         settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
         related_name="monitoring_assignments", verbose_name="Penanggung jawab",
     )
+    primary_responsibility = models.CharField("Tanggung jawab utama", max_length=220, blank=True)
     status = models.CharField(max_length=12, choices=STATUS_CHOICES, default="todo")
     completed_at = models.DateTimeField("Selesai pada", blank=True, null=True)
     created_by = models.ForeignKey(
@@ -67,6 +69,33 @@ class Assignment(models.Model):
 
     def __str__(self):
         return self.title
+
+
+class AssignmentCollaborator(models.Model):
+    assignment = models.ForeignKey(Assignment, on_delete=models.CASCADE, related_name="collaborators")
+    user = models.ForeignKey(settings.AUTH_USER_MODEL, on_delete=models.PROTECT, related_name="monitoring_collaborations")
+    responsibility = models.CharField("Tanggung jawab", max_length=220)
+
+    class Meta:
+        ordering = ["pk"]
+        constraints = [models.UniqueConstraint(fields=["assignment", "user"], name="unique_assignment_collaborator")]
+
+
+class ResolutionEntry(models.Model):
+    assignment = models.ForeignKey(Assignment, on_delete=models.CASCADE, related_name="resolution_entries")
+    performed_on = models.DateField("Tanggal")
+    description = models.TextField("Yang dilakukan", max_length=1000)
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL, on_delete=models.PROTECT,
+        related_name="monitoring_resolution_entries",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["-performed_on", "-pk"]
+
+    def __str__(self):
+        return f"{self.performed_on}: {self.description[:60]}"
 
 
 class ChecklistGroup(models.Model):

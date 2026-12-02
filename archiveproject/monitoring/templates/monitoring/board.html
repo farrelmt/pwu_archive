@@ -42,7 +42,7 @@
                 </div>
                 {% endif %}
                 <div class="card-dates"><span>Mulai {{ assignment.start_date|date:'d M' }}</span><span>Tenggat {{ assignment.due_date|date:'d M Y' }}</span></div>
-                <div class="card-footer"><span class="avatar" aria-hidden="true">{{ assignment.responsible.username|first|upper }}</span><span class="responsible">{{ assignment.responsible.get_full_name|default:assignment.responsible.username }}</span></div>
+                <div class="card-footer"><span class="avatar" aria-hidden="true">{{ assignment.responsible.username|first|upper }}</span><span class="responsible">{{ assignment.responsible.get_full_name|default:assignment.responsible.username }}{% if assignment.primary_responsibility %} · {{ assignment.primary_responsibility }}{% endif %}{% for row in assignment.collaborators.all %}<span class="responsibility-detail">{{ row.user.get_full_name|default:row.user.username }} · {{ row.responsibility }}</span>{% endfor %}</span></div>
                 {% if assignment.editable %}<form action="{% url 'monitoring:assignment_status' assignment.public_id %}" method="post" class="status-form">{% csrf_token %}<input type="hidden" name="return_month" value="{{ month|date:'Y-m' }}"><input type="hidden" name="return_division" value="{{ division }}"><label for="status-{{ assignment.pk }}">Pindah ke</label><select id="status-{{ assignment.pk }}" name="status">{% for key, label in assignment.STATUS_CHOICES %}<option value="{{ key }}" {% if key == assignment.status %}selected{% endif %}>{{ label }}</option>{% endfor %}</select><button type="submit">Simpan</button></form>{% endif %}
             </article>
         {% empty %}

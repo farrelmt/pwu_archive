@@ -19,12 +19,11 @@
             <span class="account-name">{{ request.user.get_full_name|default:request.user.username }}</span>
             <a href="{% url 'monitoring:board' %}">Papan tugas</a>
             <a href="{% url 'monitoring:assignment_list' %}">Daftar tugas</a>
-            <a href="https://pwujatim.site/settings/?from=monitoring">Pengaturan</a>
             <a href="https://pwujatim.site/">Portal</a>
             <form action="{% url 'accounts:logout' %}" method="post">{% csrf_token %}<button type="submit">Keluar</button></form>
         </div>
     </header>
-    <main class="page-shell">
+    <main class="page-shell {% block page_class %}{% endblock %}">
         {% if messages %}<div class="messages" role="status">{% for message in messages %}<p>{{ message }}</p>{% endfor %}</div>{% endif %}
         {% block content %}{% endblock %}
     </main>
