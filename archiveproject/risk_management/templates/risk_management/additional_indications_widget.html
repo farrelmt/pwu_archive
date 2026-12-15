@@ -1,0 +1,10 @@
+<div data-indication-editor>
+    <input type="hidden" name="{{ widget.name }}" value="">
+    <div data-indication-items>
+        {% for value in widget.value %}
+            {% include 'risk_management/additional_indication_input.html' %}
+        {% endfor %}
+    </div>
+    <button type="button" class="mt-2 text-xs font-bold text-blue-700" data-add-indication>+ Tambah Indikasi Risiko</button>
+    <template>{% include 'risk_management/additional_indication_input.html' with value='' %}</template>
+</div>

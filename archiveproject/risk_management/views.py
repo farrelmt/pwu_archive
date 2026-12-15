@@ -6,7 +6,8 @@ from django.contrib import messages
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
-from django.db.models import Count, Prefetch, Q
+from django.db.models import Count, IntegerField, Prefetch, Q
+from django.db.models.functions import Coalesce, ExtractYear
 from django.http import FileResponse, HttpResponseBadRequest
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -30,6 +31,7 @@ from .forms import (
     RiskMonitoringForm,
     RiskMonitoringExcelForm,
     MonitoringExcelActionFormSet,
+    RiskCreateForm,
     RiskRegisterForm,
     RiskWorkbookImportForm,
     pic_name,
@@ -85,6 +87,32 @@ def _current_period():
     return today.year, ((today.month - 1) // 3) + 1
 
 
+def _with_register_year(risks):
+    return risks.annotate(register_year=Coalesce("risk_year", ExtractYear("created_at"), output_field=IntegerField()))
+
+
+def _available_risk_years(risks):
+    current_year = timezone.localdate().year
+    return {
+        *range(current_year, current_year + 3),
+        *risks.order_by().values_list("register_year", flat=True).distinct(),
+        *RiskMonitoring.objects.filter(risk__in=risks).order_by().values_list("year", flat=True).distinct(),
+    }
+
+
+def _requested_risk_year(request):
+    year = request.GET.get("year", "").strip()
+    return year if year.isascii() and year.isdigit() and len(year) == 4 and int(year) else ""
+
+
+def _risk_year_filter(request, risks):
+    year = _requested_risk_year(request)
+    years = _available_risk_years(risks)
+    if year:
+        years.add(int(year))
+    return year, sorted(years, reverse=True)
+
+
 def _previous_monitoring(monitorings, year, quarter):
     return max(
         (item for item in monitorings if (item.year, item.quarter) < (year, quarter)),
@@ -138,7 +166,7 @@ def _monitoring_summary(monitorings):
             "realized_count": 0, "initial_score": 0, "final_score": 0,
             "score_reduction": 0,
         })
-        plans = list(monitoring.action_plans.all())
+        plans = monitoring.actions_with_plans
         realized = sum(plan.is_realized for plan in plans)
         values = {
             "risk_count": 1,
@@ -161,7 +189,9 @@ def _monitoring_summary(monitorings):
 
 @risk_required
 def dashboard(request):
-    risks = risks_for_user(request.user)
+    visible_risks = _with_register_year(risks_for_user(request.user))
+    selected_year, available_years = _risk_year_filter(request, visible_risks)
+    risks = visible_risks.filter(register_year=int(selected_year)) if selected_year else visible_risks
     today = timezone.localdate()
     summary = risks.aggregate(
         total=Count("pk", distinct=True),
@@ -186,12 +216,13 @@ def dashboard(request):
         "Sangat_Tinggi": summary["very_high"],
     }
     year, quarter = _current_period()
-    current_monitorings = list(
-        RiskMonitoring.objects.filter(
-            risk__in=risks_for_user(request.user), year=year, quarter=quarter,
-        ).select_related("risk__division").prefetch_related("action_plans__treatment")
+    monitoring_year = int(selected_year) if selected_year else year
+    monitorings = RiskMonitoring.objects.filter(risk__in=visible_risks, year=monitoring_year)
+    if monitoring_year < year:
+        quarter = monitorings.order_by("-quarter").values_list("quarter", flat=True).first() or quarter
+    division_rows, monitoring_totals = _monitoring_summary(
+        monitorings.filter(quarter=quarter).select_related("risk__division").prefetch_related("action_plans__treatment")
     )
-    division_rows, monitoring_totals = _monitoring_summary(current_monitorings)
     response = render(request, "risk_management/dashboard.html", {
         "total_risks": summary["total"],
         "open_risks": summary["open"],
@@ -199,7 +230,9 @@ def dashboard(request):
         "level_counts": counts,
         "recent_risks": risks[:8],
         "division_count": summary["divisions"],
-        "monitoring_year": year,
+        "selected_year": selected_year,
+        "available_years": available_years,
+        "monitoring_year": monitoring_year,
         "monitoring_quarter": quarter,
         "monitoring_quarter_label": dict(RiskMonitoring.QUARTER_CHOICES)[quarter],
         "monitoring_totals": monitoring_totals,
@@ -211,7 +244,8 @@ def dashboard(request):
 
 @risk_required
 def risk_list(request):
-    risks = risks_for_user(request.user)
+    risks = _with_register_year(risks_for_user(request.user))
+    year, available_years = _risk_year_filter(request, risks)
     sort_fields = {
         "code": "risk_code", "title": "title", "division": "division__name",
         "category": "code_category", "inherent": "sort_inherent",
@@ -226,14 +260,6 @@ def risk_list(request):
         ).order_by(("-" if direction == "desc" else "") + sort_fields[sort_key], "pk")
     else:
         sort_key = ""
-    available_years = sorted({
-        timezone.localdate().year,
-        *(item.year for item in risks.dates("created_at", "year", order="DESC")),
-        *RiskMonitoring.objects.filter(risk__in=risks).values_list("year", flat=True),
-    }, reverse=True)
-    year = request.GET.get("year", "").strip()
-    if not (year.isascii() and year.isdigit() and len(year) == 4 and 1 <= int(year) <= 9999):
-        year = ""
     search = request.GET.get("q", "").strip()
     division = request.GET.get("division", "").strip()
     monitoring = request.GET.get("monitoring", "").strip()
@@ -245,13 +271,13 @@ def risk_list(request):
         risks = risks.filter(division_id=division)
     if monitoring in {str(q) for q, _ in RiskMonitoring.QUARTER_CHOICES}:
         monitoring_year = int(year) if year else timezone.localdate().year
-        risks = risks.filter(created_at__year__lte=monitoring_year)
+        risks = risks.filter(register_year__lte=monitoring_year)
         monitored = RiskMonitoring.objects.filter(year=monitoring_year, quarter=int(monitoring))
         risks = risks.filter(pk__in=monitored.values("risk_id"))
     else:
         monitoring = ""
         if year:
-            risks = risks.filter(created_at__year=int(year))
+            risks = risks.filter(register_year=int(year))
     if category in dict(RiskRegister.CODE_CATEGORY_CHOICES):
         risks = risks.filter(code_category=category)
     if level:
@@ -295,7 +321,6 @@ def risk_list(request):
         "sorting_enabled": True, "sort_key": sort_key, "sort_order": direction,
         "pagination_query": pagination_params.urlencode(),
         "monitoring_quarters": RiskMonitoring.QUARTER_CHOICES,
-        "monitoring_filter_year": year or timezone.localdate().year,
         "categories": RiskRegister.CODE_CATEGORY_CHOICES,
         "filters": {
             "q": search, "division": division, "monitoring": monitoring,
@@ -391,8 +416,8 @@ def annual_report(request):
     if form.is_bound and form.is_valid():
         year = form.cleaned_data["year"]
         division = form.cleaned_data["division"]
-        risks = visible_risks.filter(
-            Q(created_at__year=year) | Q(monitorings__year=year)
+        risks = _with_register_year(visible_risks).filter(
+            Q(register_year=year) | Q(monitorings__year=year)
         )
         if division is not None:
             risks = risks.filter(division=division)
@@ -485,9 +510,14 @@ def scoring_guide(request):
 
 
 @risk_required
+@transaction.atomic
 def risk_detail(request, pk):
+    risks = risks_for_user(request.user)
+    if request.method == "POST" and "save_treatment" not in request.POST:
+        # Serialize quarterly saves before reading the quarter's existing actions.
+        risks = RiskRegister.objects.filter(pk__in=risks.values("pk")).select_for_update()
     risk = get_object_or_404(
-        risks_for_user(request.user).prefetch_related(
+        risks.prefetch_related(
             "treatments",
             Prefetch(
                 "monitorings",
@@ -537,11 +567,21 @@ def risk_detail(request, pk):
     quarter_value = request.POST.get("save_quarter") if monitoring_post else request.GET.get("monitoring_quarter")
     selected_quarter = int(quarter_value) if quarter_value and quarter_value.isdigit() and int(quarter_value) in range(1, 5) else 1
     existing_monitorings = list(risk.monitorings.all())
-    treatments = sorted(risk.treatments.all(), key=lambda item: item.pk)
+    treatments = sorted(
+        (treatment for treatment in risk.treatments.all() if treatment.has_action_plan),
+        key=lambda treatment: treatment.pk,
+    )
+    treatments_by_id = {treatment.pk: treatment for treatment in treatments}
     by_quarter = {item.quarter: item for item in existing_monitorings if item.year == selected_year}
+    existing = by_quarter.get(selected_quarter)
+    previous = _previous_monitoring(existing_monitorings, selected_year, selected_quarter)
+    existing_actions = existing.actions_with_plans if existing else []
+    previous_actions = previous.actions_with_plans if previous else []
+    action_queryset = RiskActionPlan.objects.filter(pk__in=[action.pk for action in existing_actions])
     selected_form = None
     selected_actions = None
     submitted_quarter = None
+    submitted_previous_actions = {}
     if monitoring_post:
         if not can_edit_this:
             raise PermissionDenied("Anda tidak dapat mengubah pemantauan risiko divisi lain.")
@@ -552,10 +592,8 @@ def risk_detail(request, pk):
         data = request.POST.copy()
         data[f"q{submitted_quarter}-year"] = selected_year
         data[f"q{submitted_quarter}-quarter"] = submitted_quarter
-        existing = by_quarter.get(submitted_quarter)
         if existing is None:
-            previous = _previous_monitoring(existing_monitorings, selected_year, submitted_quarter)
-            previous_actions = {action.pk: action for action in previous.action_plans.all()} if previous else {}
+            previous_by_id = {action.pk: action for action in previous_actions}
             prefix = f"q{submitted_quarter}-actions"
             total_forms = data.get(f"{prefix}-TOTAL_FORMS", "")
             used_previous_ids = set()
@@ -563,15 +601,22 @@ def risk_detail(request, pk):
                 for index in range(min(int(total_forms), 1000)):
                     row_prefix = f"{prefix}-{index}"
                     prior_id = data.get(f"{row_prefix}-previous_action", "")
-                    prior_action = previous_actions.get(int(prior_id)) if prior_id.isdigit() else None
+                    prior_action = previous_by_id.get(int(prior_id)) if prior_id.isdigit() else None
                     if (prior_action is None or prior_action.pk in used_previous_ids
-                            or data.get(f"{row_prefix}-DELETE")
-                            or data.get(f"{row_prefix}-treatment", "") != str(prior_action.treatment_id or "")):
+                            or data.get(f"{row_prefix}-DELETE")):
                         continue
+                    treatment_id = data.get(f"{row_prefix}-treatment", "")
+                    if not treatment_id or treatment_id != str(prior_action.treatment_id or ""):
+                        treatment = treatments_by_id.get(int(treatment_id)) if treatment_id.isdigit() else None
+                        if (prior_action.treatment_id or treatment is None
+                                or _action_plan_key(treatment.action_plan) != _action_plan_key(prior_action.description)):
+                            continue
                     used_previous_ids.add(prior_action.pk)
-                    for field_name in ("description", "target_date", "responsible_person"):
+                    submitted_previous_actions[index] = prior_action
+                    # Placeholder text is not included in the submitted fields.
+                    for field_name in ("description", "realization", "target_date", "responsible_person"):
                         key = f"{row_prefix}-{field_name}"
-                        if not data.get(key):
+                        if not data.get(key, "").strip():
                             previous_value = getattr(prior_action, field_name)
                             if previous_value:
                                 data[key] = previous_value.isoformat() if field_name == "target_date" else previous_value
@@ -579,7 +624,7 @@ def risk_detail(request, pk):
         selected_form.instance.risk = risk
         selected_actions = MonitoringExcelActionFormSet(
             data, instance=selected_form.instance, prefix=f"q{submitted_quarter}-actions",
-            form_kwargs={"risk": risk},
+            form_kwargs={"risk": risk}, queryset=action_queryset,
         )
         monitoring_valid = selected_form.is_valid()
         actions_valid = selected_actions.is_valid()
@@ -620,7 +665,6 @@ def risk_detail(request, pk):
     for quarter, label in RiskMonitoring.QUARTER_CHOICES:
         if quarter != selected_quarter:
             continue
-        existing = by_quarter.get(quarter)
         initial = {
             "year": selected_year, "quarter": quarter,
             "initial_likelihood": risk.residual_likelihood,
@@ -634,14 +678,10 @@ def risk_detail(request, pk):
         form = selected_form if submitted_quarter == quarter else RiskMonitoringExcelForm(
             instance=existing, initial=initial, risk=risk, prefix=f"q{quarter}",
         )
-        previous = _previous_monitoring(existing_monitorings, selected_year, quarter)
-        previous_actions = list(previous.action_plans.all()) if previous else []
         previous_by_id = {action.pk: action for action in previous_actions}
         previous_by_treatment = {
             action.treatment_id: action for action in previous_actions if action.treatment_id
         }
-        treatments_by_id = {treatment.pk: treatment for treatment in treatments}
-        existing_actions = list(existing.action_plans.all()) if existing else []
         linked_treatments = {action.treatment_id for action in existing_actions if action.treatment_id}
         unlinked_plan_keys = {
             _action_plan_key(action.description)
@@ -654,11 +694,12 @@ def risk_detail(request, pk):
                 if treatment is None:
                     matches = [item for item in treatments if (
                         item.pk not in linked_treatments
+                        and item.pk not in previous_by_treatment
                         and _action_plan_key(item.action_plan) == _action_plan_key(prior_action.description)
                     )]
                     if len(matches) == 1:
                         treatment = matches[0]
-                if treatment:
+                if treatment and treatment.pk not in linked_treatments:
                     initial_actions.append({
                         "treatment": treatment.pk,
                         "description": treatment.action_plan,
@@ -666,11 +707,6 @@ def risk_detail(request, pk):
                         "_previous_action_id": prior_action.pk,
                     })
                     linked_treatments.add(treatment.pk)
-                else:
-                    initial_actions.append({
-                        "responsible_person": prior_action.responsible_person,
-                        "_previous_action_id": prior_action.pk,
-                    })
         initial_actions.extend({
             "treatment": treatment.pk,
             "description": treatment.action_plan,
@@ -680,24 +716,21 @@ def risk_detail(request, pk):
             treatment.pk not in linked_treatments
             and _action_plan_key(treatment.action_plan) not in unlinked_plan_keys
         ))
-        if not initial_actions and not (existing and existing.action_plans.all()):
-            initial_actions = [{}]
         action_formset = selected_actions if submitted_quarter == quarter else MonitoringExcelActionFormSet(
             instance=existing or RiskMonitoring(risk=risk, year=selected_year, quarter=quarter),
             prefix=f"q{quarter}-actions", initial=initial_actions,
-            form_kwargs={"risk": risk},
+            form_kwargs={"risk": risk}, queryset=action_queryset,
         )
         if submitted_quarter != quarter:
             action_formset.extra = len(initial_actions)
-        if previous and not existing and not action_formset.is_bound:
-            for action_form in action_formset.forms:
-                prior_action = previous_by_id.get(action_form.initial.get("_previous_action_id"))
-                if prior_action is None:
-                    treatment_id = action_form.instance.treatment_id or action_form.initial.get("treatment")
-                    prior_action = previous_by_treatment.get(treatment_id)
-                if prior_action is None and action_form.instance.pk:
-                    prior_action = next((item for item in previous_actions
-                                         if item.treatment_id is None and item.description == action_form.instance.description), None)
+        if previous and not existing:
+            for index, action_form in enumerate(action_formset.forms):
+                if action_formset.is_bound:
+                    prior_action = submitted_previous_actions.get(index)
+                else:
+                    prior_action = previous_by_id.get(action_form.initial.get("_previous_action_id"))
+                    if prior_action is None:
+                        prior_action = previous_by_treatment.get(action_form.initial.get("treatment"))
                 if prior_action is None:
                     continue
                 action_form.previous_action_id = prior_action.pk
@@ -705,7 +738,7 @@ def risk_detail(request, pk):
                     ("description", prior_action.description),
                     ("realization", prior_action.realization),
                 ):
-                    if previous_value and not action_form[field_name].value():
+                    if previous_value and (field_name == "realization" or not action_form[field_name].value()):
                         action_form.fields[field_name].widget.attrs["placeholder"] = previous_value
                 if prior_action.target_date and not action_form["target_date"].value():
                     action_form.previous_target_date = prior_action.target_date
@@ -713,14 +746,12 @@ def risk_detail(request, pk):
             "quarter": quarter, "label": label, "monitoring": existing,
             "previous_monitoring": previous,
             "form": form, "action_formset": action_formset,
+            "entry_rows": action_formset.forms or [None],
             "table_items": [existing] if existing else [],
         })
     missing_prior_quarters = _missing_prior_quarters(risk, selected_year, selected_quarter)
-    days_to_target = (risk.target_date - timezone.localdate()).days if risk.target_date else None
     response = render(request, "risk_management/risk_detail.html", {
         "risk": risk, "can_edit_this": can_edit_this, "treatment_form": treatment_form,
-        "days_to_target": days_to_target,
-        "days_overdue": -days_to_target if days_to_target is not None and days_to_target < 0 else None,
         "monitoring_rows": monitoring_rows,
         "monitoring_year": selected_year,
         "monitoring_quarter": selected_quarter,
@@ -802,7 +833,15 @@ def treatment_edit(request, pk):
 @risk_write_required
 def risk_create(request):
     identification_only = request.method == "POST" and request.POST.get("save_scope") == "identification"
-    form = RiskRegisterForm(request.POST or None, user=request.user, identification_only=identification_only)
+    years = _available_risk_years(_with_register_year(risks_for_user(request.user)))
+    current_year = timezone.localdate().year
+    requested_year = int(_requested_risk_year(request) or 0)
+    default_year = requested_year if requested_year in years else current_year
+    form = RiskCreateForm(
+        request.POST or None, user=request.user, identification_only=identification_only,
+        available_years=sorted(years, key=lambda year: (year < current_year, year)),
+        initial={"risk_year": default_year},
+    )
     additional = AdditionalRiskFormSet(
         request.POST if request.method == "POST" and "additional-TOTAL_FORMS" in request.POST else None,
         prefix="additional", form_kwargs={"user": request.user, "identification_only": identification_only},
@@ -838,8 +877,7 @@ def risk_create(request):
                 controls_valid = False
     if request.method == "POST" and form_valid and additional_valid and treatments_valid and causes_valid and controls_valid:
         for treatment_form in treatments.forms if treatments.is_bound else []:
-            if (not treatment_form.has_changed() or treatment_form.cleaned_data.get("DELETE")
-                    or not treatment_form.cleaned_data.get("action_plan")):
+            if not treatment_form.has_changed() or treatment_form.cleaned_data.get("DELETE"):
                 continue
             index = treatment_form.cleaned_data.get("risk_index") or 0
             if not active_additional(index):
@@ -860,6 +898,7 @@ def risk_create(request):
                     continue
                 added = item.save(commit=False)
                 added.created_by = added.updated_by = request.user
+                added.risk_year = risk.risk_year
                 added.save()
                 risks_by_index[index] = added
                 RiskActivity.objects.create(risk=added, actor=request.user, action="created", description="Risiko dibuat.")
@@ -921,7 +960,7 @@ def risk_edit(request, pk):
             risk = form.save(commit=False)
             risk.updated_by = request.user
             risk.save()
-            if causes.is_bound:
+            if causes.is_bound and causes.has_changed():
                 risk.additional_causes.all().delete()
                 _save_risk_causes(causes, {0: risk})
             if controls.is_bound:
@@ -1149,7 +1188,7 @@ def monitoring_report(request):
         "notes": lambda m: m.evaluation_notes.casefold(),
     }
     action_sort_fields = {
-        "plan": "description", "realization": "realization",
+        "plan": "plan_description", "realization": "realization",
         "target_date": "target_date", "owner": "responsible_person",
     }
     sort_key = request.GET.get("sort", "")
@@ -1160,13 +1199,13 @@ def monitoring_report(request):
             value = getattr(action, attribute)
             return value.casefold() if isinstance(value, str) else value
         for monitoring in monitorings:
-            plans = list(monitoring.action_plans.all())
+            plans = monitoring.actions_with_plans
             present = [a for a in plans if action_value(a) is not None]
             missing = [a for a in plans if action_value(a) is None]
             present.sort(key=action_value, reverse=direction == "desc")
             monitoring._prefetched_objects_cache["action_plans"] = present + missing
         sort_fields[sort_key] = lambda m: next(
-            (action_value(a) for a in m.action_plans.all() if action_value(a) is not None), None
+            (action_value(a) for a in m.actions_with_plans if action_value(a) is not None), None
         )
     if sort_key in sort_fields:
         value = sort_fields[sort_key]

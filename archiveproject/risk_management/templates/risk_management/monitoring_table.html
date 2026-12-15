@@ -25,7 +25,7 @@
         </thead>
         <tbody>
             {% for monitoring in monitorings %}
-                {% with risk_number=forloop.counter plans=monitoring.action_plans.all %}
+                {% with risk_number=forloop.counter plans=monitoring.actions_with_plans %}
                     {% with row_count=plans|length|default:1 %}
                         {% for action in plans %}
                             <tr>
@@ -33,7 +33,7 @@
                                     <td rowspan="{{ row_count }}" class="text-center monitor-fixed-number">{{ risk_number }}</td>
                                     <td rowspan="{{ row_count }}" class="monitor-fixed-risk"><a href="{% url 'risk:risk_detail' monitoring.risk.pk %}" class="font-semibold text-blue-800">{{ monitoring.risk.title }}</a></td>
                                 {% endif %}
-                                <td class="whitespace-pre-line">{{ action.description }}{% if can_edit_this %}<a href="{% url 'risk:action_edit' action.pk %}" class="mt-2 block text-xs font-bold text-blue-700">Edit Rencana Aksi</a>{% endif %}</td>
+                                <td class="whitespace-pre-line">{{ action.plan_description }}{% if can_edit_this %}<a href="{% url 'risk:action_edit' action.pk %}" class="mt-2 block text-xs font-bold text-blue-700">Edit Rencana Aksi</a>{% endif %}</td>
                                 <td class="whitespace-pre-line">{{ action.realization|default:'-' }}{% if action.realization_date %}<p class="mt-2 text-xs text-slate-500">{{ action.realization_date|date:'d M Y' }}</p>{% endif %}</td>
                                 <td>{{ action.target_date|date:'d M Y'|default:'-' }}</td>
                                 <td>{{ action.responsible_person|default:'-' }}</td>

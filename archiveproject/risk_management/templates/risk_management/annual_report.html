@@ -1,14 +1,70 @@
 {% extends 'risk_management/base.html' %}
-{% block title %}Unduh Laporan Tahunan Excel{% endblock %}
+{% block title %}Laporan Tahunan Manajemen Risiko{% endblock %}
 {% block content %}
-<div class="max-w-2xl">
-    <h1 class="text-3xl font-bold">Laporan Tahunan Excel</h1>
-    <p class="mt-2 text-sm leading-6 text-slate-500">Pilih tahun dan divisi, atau pilih Semua Divisi untuk mengunduh satu workbook yang mencakup seluruh divisi yang dapat Anda akses. Laporan mencakup risiko yang dicatat atau dipantau pada tahun terpilih, beserta pemantauan seluruh triwulan pada tahun tersebut.</p>
-    <form method="get" class="mt-6 space-y-5 rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
-        <input type="hidden" name="download" value="1">
-        {% if form.non_field_errors %}<div class="rounded-xl bg-red-50 p-3 text-sm text-red-700">{{ form.non_field_errors }}</div>{% endif %}
-        {% for field in form %}<label class="block text-sm font-semibold" for="{{ field.id_for_label }}">{{ field.label }}{{ field }}{% for error in field.errors %}<span class="mt-1 block text-xs text-red-600">{{ error }}</span>{% endfor %}</label>{% endfor %}
-        <button class="rounded-xl bg-blue-700 px-5 py-3 text-sm font-bold text-white hover:bg-blue-600">Unduh Excel</button>
-    </form>
+<div class="annual-report">
+    <a class="annual-return" href="{% url 'risk:monitoring_report' %}">← Pemantauan Triwulan</a>
+    <header class="annual-heading">
+        <h1>Laporan Tahunan</h1>
+        <p>Unduh laporan Manajemen Risiko dalam format Excel untuk tahun dan divisi yang dipilih.</p>
+    </header>
+
+    <div class="annual-layout">
+        <section class="annual-panel" aria-labelledby="annual-scope">
+            <h2 id="annual-scope">Cakupan laporan</h2>
+            <form method="get">
+                <input type="hidden" name="download" value="1">
+                {% if form.non_field_errors %}
+                    <div class="annual-errors" role="alert">{{ form.non_field_errors }}</div>
+                {% endif %}
+                <div class="annual-fields">
+                    {% for field in form %}
+                        <div>
+                            {{ field.label_tag }}
+                            {{ field }}
+                            {% if field.errors %}<div class="annual-field-errors">{{ field.errors }}</div>{% endif %}
+                        </div>
+                    {% endfor %}
+                </div>
+                <p class="annual-hint">Pilih Semua Divisi untuk menggabungkan divisi yang dapat Anda akses.</p>
+                <button type="submit" class="annual-download">Unduh Excel <span>.xlsx</span></button>
+            </form>
+        </section>
+
+        <section class="annual-panel annual-contents" aria-labelledby="annual-contents">
+            <h2 id="annual-contents">Isi workbook</h2>
+            <ul>
+                <li>Identifikasi, analisis, dan evaluasi risiko</li>
+                <li>Rencana perlakuan risiko</li>
+                <li>Pemantauan triwulan pada tahun terpilih</li>
+                <li>Peta risiko dan kriteria penilaian</li>
+            </ul>
+        </section>
+    </div>
 </div>
+<style nonce="{{ request.csp_nonce }}">
+    .annual-report { max-width: 68rem; margin: 0 auto; color: #172554; }
+    .annual-return { display: inline-flex; padding: .45rem 0; margin-bottom: .85rem; color: #1d4ed8; font-size: .875rem; font-weight: 650; }
+    .annual-return:hover { text-decoration: underline; }
+    .annual-heading { padding: clamp(1.25rem, 4vw, 2.5rem); border-radius: 1rem; background: #172554; color: #fff; }
+    .annual-heading h1 { margin: 0 0 .4rem; font-size: clamp(1.75rem, 4vw, 2.5rem); line-height: 1.15; font-weight: 800; }
+    .annual-heading p { color: #dbeafe; line-height: 1.6; }
+    .annual-layout { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 1rem; margin-top: 1rem; align-items: start; }
+    .annual-panel { min-width: 0; padding: clamp(1.25rem, 3vw, 2rem); border: 1px solid #dbe3ef; border-radius: 1rem; background: #fff; }
+    .annual-panel h2 { margin: 0 0 1rem; font-size: 1.125rem; line-height: 1.35; font-weight: 750; }
+    .annual-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: .85rem; }
+    .annual-fields label { display: block; font-size: .875rem; font-weight: 650; }
+    .annual-fields input, .annual-fields select { width: 100%; min-height: 2.75rem; color: #172554; }
+    .annual-fields input[aria-invalid="true"], .annual-fields select[aria-invalid="true"] { border-color: #b91c1c; }
+    .annual-hint { margin-top: .75rem; color: #475569; font-size: .875rem; line-height: 1.55; }
+    .annual-download { display: inline-flex; align-items: center; gap: .85rem; min-height: 2.75rem; margin-top: 1.25rem; padding: .625rem 1rem; border-radius: .625rem; background: #1d4ed8; color: #fff; font-size: .875rem; font-weight: 750; }
+    .annual-download:hover { background: #1e40af; }
+    .annual-download span { padding-left: .85rem; border-left: 1px solid #93c5fd; color: #dbeafe; font-size: .75rem; }
+    .annual-return:focus-visible, .annual-download:focus-visible, .annual-fields :is(input, select):focus-visible { outline: 2px solid #2563eb; outline-offset: 3px; }
+    .annual-errors { margin-bottom: 1rem; padding: .75rem 1rem; border: 1px solid #fecaca; border-radius: .625rem; background: #fef2f2; color: #991b1b; font-size: .875rem; }
+    .annual-field-errors { margin-top: .35rem; color: #991b1b; font-size: .8125rem; }
+    .annual-contents ul { display: grid; gap: .65rem; padding-left: 1.15rem; list-style: disc; color: #475569; font-size: .875rem; line-height: 1.5; }
+    .annual-contents li::marker { color: #2563eb; }
+    @media (max-width: 720px) { .annual-layout { grid-template-columns: 1fr; } }
+    @media (max-width: 430px) { .annual-fields { grid-template-columns: 1fr; } }
+</style>
 {% endblock %}

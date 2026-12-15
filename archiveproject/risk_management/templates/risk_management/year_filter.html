@@ -1,0 +1,9 @@
+<label class="rw-year-filter">
+    <span>Tahun</span>
+    <select name="year">
+        <option value="">Semua tahun</option>
+        {% for year in available_years %}
+            <option value="{{ year|stringformat:'04d' }}" {% if selected_year == year|stringformat:'04d' %}selected{% endif %}>{{ year }}</option>
+        {% endfor %}
+    </select>
+</label>

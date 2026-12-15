@@ -127,6 +127,10 @@ class RiskRegister(models.Model):
     ]
 
     risk_code = models.CharField("Kode risiko", max_length=40, unique=True, editable=False)
+    risk_year = models.PositiveSmallIntegerField(
+        "Tahun Risiko", null=True, blank=True,
+        validators=[MinValueValidator(1), MaxValueValidator(9999)],
+    )
     division = models.ForeignKey(RiskDivision, on_delete=models.PROTECT, related_name="risks")
     risk_kind = models.CharField("Jenis risiko", max_length=1, choices=RISK_KIND_CHOICES, default="B")
     risk_source = models.CharField("Sumber risiko strategis", max_length=2, choices=SOURCE_CHOICES, blank=True)
@@ -136,6 +140,7 @@ class RiskRegister(models.Model):
     strategic_objective = models.TextField("Sasaran terkait", blank=True)
     description = models.TextField("Uraian risiko")
     indication = models.TextField("Indikasi risiko", blank=True)
+    additional_indications = models.JSONField("Indikasi risiko tambahan", blank=True, default=list)
     cause = models.TextField("Penyebab")
     controllability = models.CharField(
         "Kendali penyebab", max_length=20, choices=CONTROLLABILITY_CHOICES, blank=True
@@ -260,6 +265,11 @@ class RiskRegister(models.Model):
     @property
     def risk_level(self):
         return self.level_for(self.residual_likelihood, self.residual_impact) if self.residual_score is not None else "-"
+
+    @property
+    def indication_items(self):
+        indications = [value for value in [self.indication, *self.additional_indications] if value]
+        return indications or ([self.description] if self.description else [])
 
     @cached_property
     def expected_treatment(self):
@@ -393,6 +403,13 @@ class RiskMonitoring(models.Model):
         verbose_name_plural = "Pemantauan risiko"
 
     @property
+    def actions_with_plans(self):
+        return [
+            action for action in self.action_plans.all()
+            if action.plan_description.strip() not in {"", "-"}
+        ]
+
+    @property
     def before_treatment_likelihood(self):
         return self.risk.residual_likelihood
 
@@ -463,7 +480,7 @@ class RiskTreatment(models.Model):
         RiskRegister, on_delete=models.CASCADE, related_name="treatments"
     )
     option = models.TextField("Opsi perlakuan risiko", blank=True)
-    action_plan = models.TextField("Rencana aksi perlakuan risiko")
+    action_plan = models.TextField("Rencana aksi perlakuan risiko", blank=True)
     expected_likelihood = models.PositiveSmallIntegerField(
         "Kemungkinan yang diharapkan",
         validators=[MinValueValidator(1), MaxValueValidator(5)],
@@ -496,6 +513,10 @@ class RiskTreatment(models.Model):
         ordering = ["target_date", "pk"]
         verbose_name = "Perlakuan risiko"
         verbose_name_plural = "Perlakuan risiko"
+
+    @property
+    def has_action_plan(self):
+        return self.action_plan.strip() not in {"", "-"}
 
     @property
     def expected_score(self):
@@ -566,9 +587,20 @@ class RiskActionPlan(models.Model):
 
     class Meta:
         ordering = ["treatment_id", "pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["monitoring", "treatment"],
+                condition=models.Q(treatment__isnull=False),
+                name="risk_monitoring_treatment_unique",
+            ),
+        ]
         indexes = [models.Index(fields=["status", "target_date"], name="risk_action_status_idx")]
         verbose_name = "Rencana aksi risiko"
         verbose_name_plural = "Rencana aksi risiko"
+
+    @property
+    def plan_description(self):
+        return self.treatment.action_plan if self.treatment_id else self.description
 
     @property
     def expected_likelihood(self):

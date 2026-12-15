@@ -16,10 +16,17 @@
     {% if form.non_field_errors %}<div class="rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{{ form.non_field_errors }}</div>{% endif %}
     <section id="identifikasi" class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
         <div class="rw-section-heading"><span class="rw-section-number" aria-hidden="true">01</span><div><h2 class="text-lg font-bold">Identifikasi Risiko</h2><p>Pilih jenis dan kategori untuk kode otomatis. Sumber risiko wajib untuk risiko strategis dan dapat diisi untuk jenis lain; risiko proyek memakai divisi KSO. Analisis dan perlakuan dapat diisi nanti.</p></div></div>
+        {% if form.risk_year %}
+        <div class="mb-4 max-w-xs">
+            <label for="{{ form.risk_year.id_for_label }}" class="text-sm font-bold text-slate-700">{{ form.risk_year.label }}</label>
+            {% include 'risk_management/document_form_field.html' with field=form.risk_year %}
+            <p class="mt-1 text-xs text-slate-500">Berlaku untuk semua risiko dalam formulir ini.</p>
+        </div>
+        {% endif %}
         {% include 'risk_management/risk_table_scroll_controls.html' with table_id='identifikasi-table-scroll' table_label='Identifikasi Risiko' %}
         <div id="identifikasi-table-scroll" class="rw-table-scroll" tabindex="0" role="region" aria-label="Formulir Identifikasi Risiko">
-            <table class="risk-document-form risk-identification-form w-full border-collapse text-left text-sm">
-                <colgroup><col class="document-number"><col class="document-meta"><col class="document-meta"><col class="document-meta"><col class="document-meta"><col class="document-text"><col class="document-text"><col class="document-text"><col class="document-text"><col class="document-control"><col class="document-text"><col class="document-score"><col class="document-score"><col class="document-score"><col class="document-level"><col class="document-text"></colgroup>
+            <table class="risk-document-form risk-identification-form border-collapse text-left text-sm">
+                <colgroup><col class="document-number"><col class="document-meta"><col class="document-meta"><col class="document-meta"><col class="document-meta"><col class="document-identity"><col class="document-identity"><col class="document-identity"><col class="document-text"><col class="document-control"><col class="document-text"><col class="document-score"><col class="document-score"><col class="document-score"><col class="document-level"><col class="document-text"></colgroup>
                 <thead class="bg-slate-50 text-xs text-slate-600">
                     <tr>
                         <th rowspan="2" scope="col">No.</th><th rowspan="2" scope="col">Nama Divisi</th><th rowspan="2" scope="col">Jenis Risiko</th><th rowspan="2" scope="col">Sumber Risiko</th><th rowspan="2" scope="col">Kategori Risiko</th><th rowspan="2" scope="col">Sasaran Terkait</th><th rowspan="2" scope="col">Nama Risiko</th><th rowspan="2" scope="col">Indikasi Risiko</th>
@@ -36,7 +43,7 @@
                     <td>{% include 'risk_management/document_form_field.html' with field=form.code_category %}</td>
                     <td>{% include 'risk_management/document_form_field.html' with field=form.strategic_objective %}</td>
                     <td>{% include 'risk_management/document_form_field.html' with field=form.title %}</td>
-                    <td>{% include 'risk_management/document_form_field.html' with field=form.indication %}</td>
+                    <td>{% include 'risk_management/document_form_field.html' with field=form.indication %}{% include 'risk_management/document_form_field.html' with field=form.additional_indications %}</td>
                     <td><label class="text-xs font-bold text-slate-600" for="{{ form.cause.id_for_label }}">Sebab Risiko 1</label>{% include 'risk_management/document_form_field.html' with field=form.cause %}<button type="button" class="mt-2 text-xs font-bold text-blue-700" data-add-cause="0">+ Tambah Sebab Risiko</button></td>
                     <td>{% include 'risk_management/document_form_field.html' with field=form.controllability %}</td>
                     <td>{% include 'risk_management/document_form_field.html' with field=form.impact %}</td>
@@ -82,8 +89,61 @@
 </form>
 {% if risk %}<form method="post" action="{% url 'risk:risk_delete' risk.pk %}" id="deleteRiskForm" class="mt-4 text-right">{% csrf_token %}<button type="submit" class="rounded-xl border border-red-300 px-5 py-3 text-sm font-bold text-red-700">Hapus Risiko</button></form><script nonce="{{ request.csp_nonce }}">document.getElementById('deleteRiskForm').addEventListener('submit',event=>{if(!confirm('Hapus risiko ini beserta seluruh perlakuan dan pemantauannya?'))event.preventDefault();});</script>{% endif %}
 <style nonce="{{ request.csp_nonce }}">
-.risk-document-form{table-layout:fixed}.risk-identification-form{width:2820px}.risk-evaluation-form{width:1710px}.risk-document-form .document-number{width:50px}.risk-document-form .document-meta{width:180px}.risk-document-form .document-text{width:220px}.risk-document-form .document-control{width:170px}.risk-document-form .document-score{width:100px}.risk-document-form .document-level{width:130px}.risk-document-form th,.risk-document-form td{border:1px solid #cbd5e1;padding:.75rem;vertical-align:top;overflow-wrap:anywhere}.risk-document-form th{vertical-align:middle}.risk-document-form textarea,.risk-document-form input,.risk-document-form select{min-width:0;max-width:100%;box-sizing:border-box}.risk-document-form textarea{resize:vertical}.risk-document-form output{display:block;white-space:pre-line}.risk-document-form input[type=radio]{width:1rem;height:1rem}
+main > div:has(> .risk-editor) { max-width: none; }
+.risk-editor .rw-table-scroll { position: relative; }
+.risk-identification-form { width: max(100%, 3520px); }
+.risk-identification-form .document-identity { width: 380px; }
+.risk-editor .rw-main-form textarea {
+    min-height: 120px;
+    resize: none;
+    field-sizing: content;
+    overflow: hidden;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.risk-editor .risk-identification-form textarea:is([name="title"], [name$="-title"]) {
+    min-height: 42px;
+}
+.risk-document-form{table-layout:fixed}.risk-evaluation-form{width:1910px}.risk-document-form .document-number{width:50px}.risk-document-form .document-meta{width:180px}.risk-document-form .document-text{width:220px}.risk-document-form .document-control{width:170px}.risk-document-form .document-score{width:100px}.risk-document-form .document-level{width:130px}.risk-document-form th,.risk-document-form td{border:1px solid #cbd5e1;padding:.75rem;vertical-align:top;overflow-wrap:anywhere}.risk-document-form th{vertical-align:middle}.risk-document-form textarea,.risk-document-form input,.risk-document-form select{min-width:0;max-width:100%;box-sizing:border-box}.risk-identification-form col:nth-child(9),.risk-identification-form col:nth-child(11){width:360px}.risk-identification-form col:nth-child(10){width:230px}.risk-evaluation-form col:nth-child(3){width:420px}.risk-document-form output{display:block;white-space:pre-line}.risk-document-form input[type=radio]{width:1rem;height:1rem}
 </style>
+<script nonce="{{ request.csp_nonce }}">
+    document.getElementById('identificationRows').addEventListener('click', event => {
+        const remove = event.target.closest('[data-remove-indication]');
+        if (remove) {
+            const editor = remove.closest('[data-indication-editor]');
+            remove.closest('[data-indication-item]').remove();
+            editor.querySelector('[data-add-indication]').focus();
+            return;
+        }
+        const add = event.target.closest('[data-add-indication]');
+        if (!add) return;
+        const editor = add.closest('[data-indication-editor]');
+        const item = editor.querySelector('template').content.cloneNode(true);
+        const textarea = item.querySelector('textarea');
+        editor.querySelector('[data-indication-items]').append(item);
+        textarea.focus();
+    });
+</script>
+<script nonce="{{ request.csp_nonce }}">
+    (() => {
+        if (CSS.supports('field-sizing', 'content')) return;
+
+        const form = document.getElementById('riskDocumentForm');
+        function fitTextarea(field) {
+            if (!(field instanceof HTMLTextAreaElement) || !field.getClientRects().length) return;
+            field.style.height = 'auto';
+            const borderHeight = field.offsetHeight - field.clientHeight;
+            field.style.height = `${field.scrollHeight + borderHeight}px`;
+        }
+        function fitTextareas() {
+            form.querySelectorAll('textarea').forEach(fitTextarea);
+        }
+        form.addEventListener('input', event => fitTextarea(event.target));
+        form.addEventListener('focusin', event => fitTextarea(event.target));
+        window.addEventListener('resize', fitTextareas);
+        fitTextareas();
+    })();
+</script>
 <script nonce="{{ request.csp_nonce }}">
     (()=>{
         const editor=document.querySelector('.risk-editor');

@@ -1,11 +1,17 @@
 {% extends 'risk_management/base.html' %}
+{% load static %}
 {% block title %}Ringkasan Risiko{% endblock %}
 {% block content %}
+<link rel="stylesheet" href="{% static 'risk_management/workspace.css' %}">
 <div class="flex flex-wrap items-end justify-between gap-4">
     <div><p class="text-sm font-semibold uppercase tracking-wider text-blue-700">Enterprise Risk Management</p><h1 class="mt-1 text-3xl font-bold text-slate-950">Ringkasan Risiko</h1><p class="mt-2 text-sm text-slate-500">Profil risiko dan realisasi rencana aksi perusahaan.</p></div>
-    {% if request.can_edit_risks %}<a href="{% url 'risk:risk_create' %}" class="rounded-xl bg-lime-400 px-5 py-3 text-sm font-bold text-blue-950 shadow hover:bg-lime-300">+ Tambah Risiko</a>{% endif %}
+    {% if request.can_edit_risks %}<a href="{% url 'risk:risk_create' %}{% if selected_year %}?year={{ selected_year }}{% endif %}" class="rounded-xl bg-lime-400 px-5 py-3 text-sm font-bold text-blue-950 shadow hover:bg-lime-300">+ Tambah Risiko</a>{% endif %}
 </div>
-<div class="mt-7 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+<form method="get" class="risk-workspace rw-quick-filters mt-5" aria-label="Filter ringkasan risiko">
+    {% include 'risk_management/year_filter.html' %}
+    <button class="rw-button rw-button-primary">Terapkan</button>
+</form>
+<div class="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
     <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><p class="text-sm text-slate-500">Total Risiko</p><p class="mt-2 text-3xl font-bold">{{ total_risks }}</p></div>
     <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><p class="text-sm text-slate-500">Risiko Aktif</p><p class="mt-2 text-3xl font-bold text-blue-800">{{ open_risks }}</p></div>
     <div class="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm"><p class="text-sm text-slate-500">Lewat Target</p><p class="mt-2 text-3xl font-bold text-red-700">{{ overdue_risks }}</p></div>
@@ -33,7 +39,7 @@
         <div class="flex items-center justify-between"><span class="risk-badge risk-medium">Sedang</span><strong>{{ level_counts.Sedang }}</strong></div>
         <div class="flex items-center justify-between"><span class="risk-badge risk-low">Rendah</span><strong>{{ level_counts.Rendah }}</strong></div>
     </div></section>
-    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"><div class="flex items-center justify-between border-b border-slate-200 px-5 py-4"><h2 class="font-bold">Risiko Terbaru</h2><a href="{% url 'risk:risk_list' %}" class="text-sm font-semibold text-blue-700">Lihat semua</a></div>
+    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm"><div class="flex items-center justify-between border-b border-slate-200 px-5 py-4"><h2 class="font-bold">Risiko Terbaru</h2><a href="{% url 'risk:risk_list' %}{% if selected_year %}?year={{ selected_year }}{% endif %}" class="text-sm font-semibold text-blue-700">Lihat semua</a></div>
         <div class="overflow-x-auto"><table class="w-full text-left text-sm"><thead class="bg-slate-50 text-xs uppercase text-slate-500"><tr><th class="px-5 py-3">Kode / Risiko</th><th class="px-5 py-3">Divisi</th><th class="px-5 py-3">Level</th><th class="px-5 py-3">Status</th></tr></thead><tbody class="divide-y divide-slate-100">{% for risk in recent_risks %}<tr class="hover:bg-slate-50"><td class="px-5 py-4"><a href="{% url 'risk:risk_detail' risk.pk %}" class="font-bold text-slate-900 hover:text-blue-700">{{ risk.risk_code }}</a><p class="mt-1 max-w-md truncate text-slate-500">{{ risk.title }}</p></td><td class="px-5 py-4">{{ risk.division.name }}</td><td class="px-5 py-4"><span class="risk-badge {% if risk.risk_level == '-' %}risk-unrated{% elif risk.risk_level == 'Sangat Tinggi' %}risk-extreme{% elif risk.risk_level == 'Tinggi' %}risk-high{% elif risk.risk_level == 'Sedang' %}risk-medium{% elif risk.risk_level == 'Rendah' %}risk-low{% else %}risk-very-low{% endif %}">{{ risk.risk_level }}</span></td><td class="px-5 py-4">{{ risk.get_status_display }}</td></tr>{% empty %}<tr><td colspan="4" class="px-5 py-12 text-center text-slate-500">Belum ada risiko yang dicatat.</td></tr>{% endfor %}</tbody></table></div>
     </section>
 </div>

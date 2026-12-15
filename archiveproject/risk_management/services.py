@@ -38,7 +38,7 @@ def _key(value):
     return " ".join(value.split())
 
 
-def _lines(rows, column):
+def _distinct_values(rows, column):
     values = []
     seen = set()
     for row in rows:
@@ -46,11 +46,19 @@ def _lines(rows, column):
         if value and value not in seen:
             seen.add(value)
             values.append(value)
-    return "\n".join(values)
+    return values
+
+
+def _lines(rows, column):
+    return "\n".join(_distinct_values(rows, column))
 
 
 def _value(row, column):
     return row[column - 1].value if len(row) >= column else None
+
+
+def _risk_code_offset(sheet):
+    return int(sheet is not None and _key(sheet["B7"].value) == "kode risiko")
 
 
 def _score(value, *, default=None):
@@ -85,7 +93,7 @@ def _groups(sheet, *, start_row, title_column):
     current = None
     for row_number in range(start_row, sheet.max_row + 1):
         row = list(sheet[row_number])
-        title = _text(row[title_column - 1].value)
+        title = _text(_value(row, title_column))
         title = re.sub(r"^[ABC]/[A-Z0-9]+/\d{3}/\d+\n", "", title, count=1)
         number = row[0].value
         if title and (number not in (None, "") or current is None):
@@ -153,23 +161,27 @@ def import_risk_workbook(uploaded_file, *, user, allowed_division_ids=None):
         )
 
     identification = workbook[REQUIRED_IDENTIFICATION_SHEET]
-    identification_offset = 1 if _key(identification["B7"].value) == "kode risiko" else 0
+    identification_offset = _risk_code_offset(identification)
     division = _division_for(identification["C4"].value)
     if allowed_division_ids is not None and division.pk not in allowed_division_ids:
         raise ValidationError("Anda tidak memiliki akses impor untuk divisi pada workbook ini.")
 
     owner = _text(identification["C5"].value)
     officer = _text(identification["C6"].value)
+    analysis_sheet, treatment_sheet = (
+        workbook[name] if name in workbook.sheetnames else None
+        for name in ("Analisis & Evaluasi Risiko", "Perlakuan Risiko")
+    )
+    analysis_offset = _risk_code_offset(analysis_sheet)
+    treatment_offset = _risk_code_offset(treatment_sheet)
     analysis_groups = {
         _key(group["title"]): group
-        for group in _groups(
-            workbook["Analisis & Evaluasi Risiko"], start_row=10, title_column=2
-        )
-    } if "Analisis & Evaluasi Risiko" in workbook.sheetnames else {}
+        for group in _groups(analysis_sheet, start_row=10, title_column=2 + analysis_offset)
+    } if analysis_sheet is not None else {}
     treatment_groups = {
         _key(group["title"]): group
-        for group in _groups(workbook["Perlakuan Risiko"], start_row=10, title_column=2)
-    } if "Perlakuan Risiko" in workbook.sheetnames else {}
+        for group in _groups(treatment_sheet, start_row=10, title_column=2 + treatment_offset)
+    } if treatment_sheet is not None else {}
 
     stats = {
         "risks_created": 0,
@@ -186,16 +198,16 @@ def import_risk_workbook(uploaded_file, *, user, allowed_division_ids=None):
         title = group["title"]
         analysis = analysis_groups.get(_key(title), {"rows": []})["rows"]
         objectives = _lines(rows, 2 + identification_offset)
-        indications = _lines(rows, 4 + identification_offset)
+        indications = _distinct_values(rows, 4 + identification_offset)
         causes = _lines(rows, 5 + identification_offset)
         impacts = _lines(rows, 7 + identification_offset)
-        controls = _lines(analysis, 3)
+        controls = _lines(analysis, 3 + analysis_offset)
         effectiveness = ""
-        if any(_marked(row[5].value) for row in analysis):
+        if any(_marked(_value(row, 6 + analysis_offset)) for row in analysis):
             effectiveness = "effective"
-        elif any(_marked(row[4].value) for row in analysis):
+        elif any(_marked(_value(row, 5 + analysis_offset)) for row in analysis):
             effectiveness = "adequate"
-        elif any(_marked(row[3].value) for row in analysis):
+        elif any(_marked(_value(row, 4 + analysis_offset)) for row in analysis):
             effectiveness = "ineffective"
 
         existing = RiskRegister.objects.filter(
@@ -209,8 +221,9 @@ def import_risk_workbook(uploaded_file, *, user, allowed_division_ids=None):
                 "financial": "001", "compliance": "004", "reputation": "005",
             }.get(risk.category, "010")
         risk.strategic_objective = objectives
-        risk.description = indications or title
-        risk.indication = indications
+        risk.description = "\n".join(indications) or title
+        risk.indication = indications[0] if indications else ""
+        risk.additional_indications = indications[1:]
         risk.cause = causes or "-"
         controllability = _key(_lines(rows, 6 + identification_offset))
         risk.controllability = (
@@ -222,18 +235,18 @@ def import_risk_workbook(uploaded_file, *, user, allowed_division_ids=None):
         risk.inherent_impact = _score(first[8 + identification_offset].value, default=1)
         risk.existing_controls = controls
         risk.control_effectiveness = effectiveness
-        risk.is_priority = any(_marked(row[10].value) for row in analysis)
+        risk.is_priority = any(_marked(_value(row, 11 + analysis_offset)) for row in analysis)
         risk.risk_owner = owner or "-"
         risk.risk_officer = officer
         risk.identification_notes = _lines(rows, 12 + identification_offset)
-        risk.evaluation_notes = _lines(analysis, 12)
-        analysis_first = analysis[0] if analysis else None
+        risk.evaluation_notes = _lines(analysis, 12 + analysis_offset)
+        analysis_first = analysis[0] if analysis else []
         risk.residual_likelihood = _score(
-            analysis_first[6].value if analysis_first else None,
+            _value(analysis_first, 7 + analysis_offset),
             default=risk.inherent_likelihood,
         )
         risk.residual_impact = _score(
-            analysis_first[7].value if analysis_first else None,
+            _value(analysis_first, 8 + analysis_offset),
             default=risk.inherent_impact,
         )
         if not existing:
@@ -246,8 +259,8 @@ def import_risk_workbook(uploaded_file, *, user, allowed_division_ids=None):
         treatment_rows = treatment_groups.get(_key(title), {"rows": []})["rows"]
         treatment_descriptions = []
         for row in treatment_rows:
-            action_plan = _text(row[3].value)
-            option = _text(row[2].value)
+            action_plan = _text(_value(row, 4 + treatment_offset))
+            option = _text(_value(row, 3 + treatment_offset))
             if not action_plan and not option:
                 continue
             action_plan = action_plan or option
@@ -260,11 +273,11 @@ def import_risk_workbook(uploaded_file, *, user, allowed_division_ids=None):
                     risk=risk, option=option, action_plan=action_plan, created_by=user
                 )
                 stats["treatments_created"] += 1
-            treatment.expected_likelihood = _score(_value(row, 5))
-            treatment.expected_impact = _score(_value(row, 6))
-            treatment.target_date = _date(_value(row, 9))
-            treatment.responsible_person = _text(_value(row, 10))
-            treatment.notes = _text(_value(row, 11))
+            treatment.expected_likelihood = _score(_value(row, 5 + treatment_offset))
+            treatment.expected_impact = _score(_value(row, 6 + treatment_offset))
+            treatment.target_date = _date(_value(row, 9 + treatment_offset))
+            treatment.responsible_person = _text(_value(row, 10 + treatment_offset))
+            treatment.notes = _text(_value(row, 11 + treatment_offset))
             treatment.updated_by = user
             treatment.save()
         if treatment_descriptions:
@@ -287,7 +300,8 @@ def import_risk_workbook(uploaded_file, *, user, allowed_division_ids=None):
         if sheet_name not in workbook.sheetnames:
             continue
         sheet = workbook[sheet_name]
-        for group in _groups(sheet, start_row=10, title_column=2):
+        offset = _risk_code_offset(sheet)
+        for group in _groups(sheet, start_row=10, title_column=2 + offset):
             risk = risks_by_title.get(_key(group["title"]))
             if not risk:
                 continue
@@ -296,11 +310,11 @@ def import_risk_workbook(uploaded_file, *, user, allowed_division_ids=None):
             defaults = {
                 "initial_likelihood": risk.residual_likelihood,
                 "initial_impact": risk.residual_impact,
-                "final_likelihood": _score(first[10].value, default=risk.residual_likelihood),
-                "final_impact": _score(first[11].value, default=risk.residual_impact),
-                "expected_likelihood": _score(first[14].value),
-                "expected_impact": _score(first[15].value),
-                "evaluation_notes": _lines(rows, 20),
+                "final_likelihood": _score(_value(first, 11 + offset), default=risk.residual_likelihood),
+                "final_impact": _score(_value(first, 12 + offset), default=risk.residual_impact),
+                "expected_likelihood": _score(_value(first, 15 + offset)),
+                "expected_impact": _score(_value(first, 16 + offset)),
+                "evaluation_notes": _lines(rows, 20 + offset),
                 "updated_by": user,
             }
             monitoring, created = RiskMonitoring.objects.update_or_create(
@@ -308,7 +322,7 @@ def import_risk_workbook(uploaded_file, *, user, allowed_division_ids=None):
             )
             stats["monitorings_created"] += int(created)
             for row in rows:
-                description = _text(row[2].value)
+                description = _text(_value(row, 3 + offset))
                 if not description:
                     continue
                 action = RiskActionPlan.objects.filter(
@@ -319,11 +333,11 @@ def import_risk_workbook(uploaded_file, *, user, allowed_division_ids=None):
                         monitoring=monitoring, description=description, created_by=user
                     )
                     stats["actions_created"] += 1
-                realization = _text(row[3].value)
+                realization = _text(_value(row, 4 + offset))
                 action.treatment = risk.treatments.filter(action_plan=description).first()
                 progress, status = _realization_state(realization)
-                action.responsible_person = _text(row[5].value) or risk.risk_owner
-                action.target_date = _date(row[4].value)
+                action.responsible_person = _text(_value(row, 6 + offset)) or risk.risk_owner
+                action.target_date = _date(_value(row, 5 + offset))
                 action.realization = realization
                 action.progress = progress
                 action.status = status

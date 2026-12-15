@@ -1,8 +1,9 @@
-"""Fill the original Excel package without rewriting its drawings or styles."""
+"""Fill the original Excel package while preserving its reference sheets and drawings."""
 from datetime import date, datetime
 from io import BytesIO
 from math import ceil
 from pathlib import Path
+import posixpath
 import re
 from xml.dom import minidom
 from zipfile import ZIP_DEFLATED, ZipFile
@@ -16,6 +17,16 @@ TEMPLATE = Path(__file__).parent / "report_templates" / "annual_risk_template.xl
 MAIN_NS = "http://schemas.openxmlformats.org/spreadsheetml/2006/main"
 REL_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships"
 DOWNLOAD_MARK_SALT = "risk_management.download_provenance.v1"
+ANNUAL_COLUMN_WIDTHS = {
+    "Identifikasi Risiko": {"C": 22, "D": 22, "E": 30, "F": 32, "H": 27, "L": 17, "M": 26},
+    "Analisis & Evaluasi Risiko": {"C": 26, "D": 37, "K": 17, "M": 29},
+    "Perlakuan Risiko": {"C": 26, "D": 20, "E": 38, "I": 17, "K": 23, "L": 27},
+}
+MONITORING_COLUMN_WIDTHS = {
+    "C": 26, "D": 26, "E": 26, "F": 13, "G": 21, "K": 15, "O": 15, "S": 15, "U": 25,
+}
+TEMPLATE_GRID_BORDER = "1"
+RISK_SEPARATOR_COLOR = "FF8AAEB7"
 
 
 class Formula:
@@ -50,8 +61,50 @@ def _append_text(document, parent, name, text):
     return node
 
 
+class AnnualTableStyles:
+    """Append report styles while keeping all template style IDs valid."""
+
+    def __init__(self, source):
+        self.document = minidom.parseString(source)
+        root = self.document.documentElement
+        self.formats = _elements(root, "cellXfs")[0]
+        self.original_formats = _elements(self.formats, "xf")
+        self.styles = {}
+
+        fill = self.document.createElementNS(MAIN_NS, "fill")
+        pattern = self.node(fill, "patternFill", patternType="solid")
+        self.node(pattern, "fgColor", rgb=RISK_SEPARATOR_COLOR)
+        self.node(pattern, "bgColor", indexed="64")
+        fill_id = self.append_style(_elements(root, "fills")[0], fill)
+        self.separator = self.style_for("0", fill_id=fill_id)
+
+    def node(self, parent, name, **attributes):
+        node = self.document.createElementNS(MAIN_NS, name)
+        for key, value in attributes.items():
+            node.setAttribute(key, value)
+        return parent.appendChild(node)
+
+    @staticmethod
+    def append_style(parent, style):
+        index = int(parent.getAttribute("count"))
+        parent.appendChild(style)
+        parent.setAttribute("count", str(index + 1))
+        return str(index)
+
+    def style_for(self, style_id, *, fill_id="0"):
+        key = (style_id, fill_id)
+        if key not in self.styles:
+            style = self.original_formats[int(style_id or 0)].cloneNode(True)
+            style.setAttribute("borderId", TEMPLATE_GRID_BORDER)
+            style.setAttribute("applyBorder", "1")
+            style.setAttribute("fillId", fill_id)
+            style.setAttribute("applyFill", "1")
+            self.styles[key] = self.append_style(self.formats, style)
+        return self.styles[key]
+
+
 class TemplateReport:
-    def __init__(self):
+    def __init__(self, *, annual_layout=False):
         with ZipFile(TEMPLATE) as source:
             self.files = {name: source.read(name) for name in source.namelist()}
         self.book = minidom.parseString(self.files["xl/workbook.xml"])
@@ -63,10 +116,88 @@ class TemplateReport:
             target = targets[sheet.getAttributeNS(REL_NS, "id")]
             self.sheets[sheet.getAttribute("name")] = target.lstrip("/") if target.startswith("/") else "xl/" + target
         self.areas = {}
+        self.annual_styles = AnnualTableStyles(self.files["xl/styles.xml"]) if annual_layout else None
 
-    def add_identification_code_column(self):
+    def format_annual_sheet(self, document, name, start):
+        sheet = document.documentElement
+        quarterly = name.startswith("Pemantauan TW")
+        widths = MONITORING_COLUMN_WIDTHS if quarterly else ANNUAL_COLUMN_WIDTHS[name]
+        columns = _elements(sheet, "cols")[0]
+        for address, width in widths.items():
+            number = _column_number(address)
+            for column in _elements(columns, "col"):
+                first, last = (int(column.getAttribute(key)) for key in ("min", "max"))
+                if number < first:
+                    break
+                if number <= last:
+                    for left, right in ((first, number - 1), (number + 1, last)):
+                        if left <= right:
+                            rest = column.cloneNode(False)
+                            rest.setAttribute("min", str(left))
+                            rest.setAttribute("max", str(right))
+                            columns.insertBefore(rest, column if left == first else column.nextSibling)
+                    break
+            else:
+                column = None
+            if column is None or number < int(column.getAttribute("min")):
+                column = columns.insertBefore(document.createElementNS(MAIN_NS, "col"), column)
+            column.setAttribute("min", str(number))
+            column.setAttribute("max", str(number))
+            column.setAttribute("width", str(width))
+            column.setAttribute("customWidth", "1")
+
+        view = document.getElementsByTagName("sheetView")[0]
+        for child in [*_elements(view, "pane"), *_elements(view, "selection")]:
+            view.removeChild(child)
+        for attribute in ("topLeftCell", "tabSelected"):
+            if view.hasAttribute(attribute):
+                view.removeAttribute(attribute)
+        for attribute, value in {"zoomScale": "100", "zoomScaleNormal": "100", "showGridLines": "0"}.items():
+            view.setAttribute(attribute, value)
+        if name == "Identifikasi Risiko":
+            view.setAttribute("tabSelected", "1")
+        first_scroll_column = "C" if name == "Identifikasi Risiko" else "D"
+        cell = f"{first_scroll_column}{start}"
+        pane = document.createElementNS(MAIN_NS, "pane")
+        for attribute, value in {
+            "xSplit": str(_column_number(first_scroll_column) - 1), "ySplit": str(start - 1), "topLeftCell": cell,
+            "activePane": "bottomRight", "state": "frozen",
+        }.items():
+            pane.setAttribute(attribute, value)
+        view.insertBefore(pane, view.firstChild)
+        for region, address in (("topRight", f"{first_scroll_column}1"), ("bottomLeft", f"A{start}"), ("bottomRight", cell)):
+            selection = document.createElementNS(MAIN_NS, "selection")
+            selection.setAttribute("pane", region)
+            selection.setAttribute("activeCell", address)
+            selection.setAttribute("sqref", address)
+            view.insertBefore(selection, pane.nextSibling)
+            pane = selection
+
+        self.format_annual_print(document, wide=quarterly)
+
+    def format_annual_print(self, document, *, wide):
+        sheet = document.documentElement
+        properties = _elements(sheet, "sheetPr")
+        if not properties:
+            properties = [sheet.insertBefore(document.createElementNS(MAIN_NS, "sheetPr"), sheet.firstChild)]
+        print_setup = document.createElementNS(MAIN_NS, "pageSetUpPr")
+        print_setup.setAttribute("fitToPage", "1")
+        properties[0].appendChild(print_setup)
+        pages = _elements(sheet, "pageSetup")
+        page = pages[0] if pages else sheet.appendChild(document.createElementNS(MAIN_NS, "pageSetup"))
+        page.setAttribute("orientation", "landscape")
+        page.setAttribute("paperSize", "8" if wide else "9")
+        page.setAttribute("fitToWidth", "1")
+        page.setAttribute("fitToHeight", "0")
+
+    def add_risk_code_columns(self):
+        for name in self.sheets:
+            if name in ANNUAL_COLUMN_WIDTHS or name.startswith("Pemantauan TW"):
+                self.add_risk_code_column(name)
+
+    def add_risk_code_column(self, name):
         """Insert a styled code column after No. without changing the source template."""
-        path = self.sheets["Identifikasi Risiko"]
+        path = self.sheets[name]
         document = minidom.parseString(self.files[path])
         data = document.getElementsByTagName("sheetData")[0]
 
@@ -82,28 +213,30 @@ class TemplateReport:
             row_number = int(row.getAttribute("r"))
             if row_number < 7:
                 continue
+            if row.hasAttribute("spans"):
+                row.removeAttribute("spans")
             cells = _elements(row, "c")
             for cell in cells:
                 cell.setAttribute("r", shifted(cell.getAttribute("r")))
-            if row_number in (7, 8, 9, 10):
-                source = next((cell for cell in cells if cell.getAttribute("r") == f"C{row_number}"), None)
+            source = next((cell for cell in cells if cell.getAttribute("r") == f"C{row_number}"), None)
+            if source is not None:
                 inserted = document.createElementNS(MAIN_NS, "c")
                 inserted.setAttribute("r", f"B{row_number}")
-                if source and source.hasAttribute("s"):
+                if source.hasAttribute("s"):
                     inserted.setAttribute("s", source.getAttribute("s"))
-                row.insertBefore(inserted, next((cell for cell in cells if _column_number(cell.getAttribute("r")) > 2), None))
+                row.insertBefore(inserted, source)
 
-        for column in document.getElementsByTagName("col"):
+        columns = document.getElementsByTagName("cols")[0]
+        column_defs = _elements(columns, "col")
+        for column in column_defs:
             for attribute in ("min", "max"):
                 number = int(column.getAttribute(attribute))
                 if number >= 2:
-                    column.setAttribute(attribute, str(number + 1))
-        columns = document.getElementsByTagName("cols")
-        if columns:
-            new_column = document.createElementNS(MAIN_NS, "col")
-            for attribute, value in {"min": "2", "max": "2", "width": "23", "customWidth": "1"}.items():
-                new_column.setAttribute(attribute, value)
-            columns[0].insertBefore(new_column, columns[0].firstChild)
+                    column.setAttribute(attribute, str(min(number + 1, 16384)))
+        new_column = document.createElementNS(MAIN_NS, "col")
+        for attribute, value in {"min": "2", "max": "2", "width": "23", "customWidth": "1"}.items():
+            new_column.setAttribute(attribute, value)
+        columns.insertBefore(new_column, next((col for col in column_defs if int(col.getAttribute("min")) > 2), None))
 
         merges = document.getElementsByTagName("mergeCells")
         if merges:
@@ -115,6 +248,29 @@ class TemplateReport:
             merges[0].setAttribute("count", str(len(merges[0].getElementsByTagName("mergeCell"))))
 
         self.files[path] = document.toxml(encoding="UTF-8")
+        if name.startswith("Pemantauan TW"):
+            self.shift_monitoring_notes(path, shifted)
+
+    def shift_monitoring_notes(self, path, shifted):
+        relpath = "xl/worksheets/_rels/" + path.rsplit("/", 1)[-1] + ".rels"
+        relationships = minidom.parseString(self.files[relpath])
+        for rel in relationships.getElementsByTagName("Relationship"):
+            relationship_type = rel.getAttribute("Type").rsplit("/", 1)[-1]
+            if relationship_type not in {"comments", "vmlDrawing"}:
+                continue
+            target = posixpath.normpath(posixpath.join("xl/worksheets", rel.getAttribute("Target")))
+            document = minidom.parseString(self.files[target])
+            for comment in document.getElementsByTagName("comment"):
+                comment.setAttribute("ref", shifted(comment.getAttribute("ref")))
+            for note in document.getElementsByTagName("x:ClientData"):
+                column = note.getElementsByTagName("x:Column")[0].firstChild
+                column.data = str(int(column.data) + 1)
+                anchor = note.getElementsByTagName("x:Anchor")[0].firstChild
+                coordinates = [int(value) for value in anchor.data.split(",")]
+                coordinates[0] += 1
+                coordinates[4] += 1
+                anchor.data = ", ".join(map(str, coordinates))
+            self.files[target] = document.toxml(encoding="UTF-8")
 
     def mark_download(self, provenance):
         """Embed signed provenance in Excel properties, outside all visible sheets."""
@@ -194,25 +350,54 @@ class TemplateReport:
     def fill(self, name, records, columns, *, metadata=None, start=10):
         path = self.sheets[name]
         document = minidom.parseString(self.files[path])
+        format_annual = self.annual_styles is not None and start == 10
+        if format_annual:
+            self.format_annual_sheet(document, name, start)
+        elif self.annual_styles:
+            self.format_annual_print(document, wide=True)
         data = document.getElementsByTagName("sheetData")[0]
         rows = {int(row.getAttribute("r")): row for row in _elements(data, "row")}
         cells = {cell.getAttribute("r"): cell for row in rows.values() for cell in _elements(row, "c")}
         samples = {col: cells.get(f"{_column(col)}{start}") for col in range(1, columns + 1)}
         styles = {col: sample.getAttribute("s") if sample else "" for col, sample in samples.items()}
-        for address, cell in list(cells.items()):
-            if int(re.search(r"\d+", address).group()) >= start and _column_number(address) <= columns:
-                for child in list(cell.childNodes):
-                    cell.removeChild(child)
-                if cell.hasAttribute("t"):
-                    cell.removeAttribute("t")
+        if format_annual and name == "Analisis & Evaluasi Risiko":
+            styles[13] = styles[3]  # Use the risk name's wrapped text style for notes.
+        if format_annual and name.startswith("Pemantauan TW"):
+            styles[21] = styles[7]
+        if self.annual_styles:
+            for row_number, row in list(rows.items()):
+                if row_number >= start:
+                    data.removeChild(row)
+                    del rows[row_number]
+                elif row_number >= start - 3:
+                    for cell in _elements(row, "c"):
+                        if _column_number(cell.getAttribute("r")) > columns:
+                            row.removeChild(cell)
+            cells = {cell.getAttribute("r"): cell for row in rows.values() for cell in _elements(row, "c")}
+            merges = _elements(document.documentElement, "mergeCells")[0]
+            for merge in _elements(merges, "mergeCell"):
+                last_cell = merge.getAttribute("ref").rsplit(":", 1)[-1]
+                if _column_number(last_cell) > columns or int(re.search(r"\d+", last_cell).group()) >= start:
+                    merges.removeChild(merge)
+            if not records:
+                records = [[None] * columns]
+        else:
+            for address, cell in cells.items():
+                if int(re.search(r"\d+", address).group()) >= start and _column_number(address) <= columns:
+                    for child in list(cell.childNodes):
+                        cell.removeChild(child)
+                    if cell.hasAttribute("t"):
+                        cell.removeAttribute("t")
 
-        def write(address, value):
+        def cell_at(address):
             row_number = int(re.search(r"\d+", address).group())
             col = _column_number(address)
             if row_number not in rows:
                 row = document.createElementNS(MAIN_NS, "row")
                 row.setAttribute("r", str(row_number))
-                following = next((r for number, r in sorted(rows.items()) if number > row_number), None)
+                following = None
+                if not self.annual_styles or row_number < start:
+                    following = next((r for number, r in sorted(rows.items()) if number > row_number), None)
                 data.insertBefore(row, following)
                 rows[row_number] = row
             row = rows[row_number]
@@ -220,15 +405,22 @@ class TemplateReport:
             if cell is None:
                 cell = document.createElementNS(MAIN_NS, "c")
                 cell.setAttribute("r", address)
-                if styles.get(col):
-                    cell.setAttribute("s", styles[col])
                 following = next((c for c in _elements(row, "c") if _column_number(c.getAttribute("r")) > col), None)
                 row.insertBefore(cell, following)
                 cells[address] = cell
-            if row_number >= start and styles.get(col):
-                cell.setAttribute("s", styles[col])
-            if name == "Analisis & Evaluasi Risiko" and col in (4, 5, 6) and value == "ü":
-                cell.setAttribute("s", styles[5])
+            return cell
+
+        def write(address, value, *, body=False):
+            col = _column_number(address)
+            cell = cell_at(address)
+            if body:
+                style_id = styles.get(col)
+                if name == "Analisis & Evaluasi Risiko" and col in (5, 6, 7) and value == "ü":
+                    style_id = styles[6]
+                if self.annual_styles:
+                    style_id = self.annual_styles.style_for(style_id)
+                if style_id:
+                    cell.setAttribute("s", style_id)
             for child in list(cell.childNodes):
                 cell.removeChild(child)
             if cell.hasAttribute("t"):
@@ -256,6 +448,12 @@ class TemplateReport:
                 node = _append_text(document, inline, "t", text)
                 node.setAttribute("xml:space", "preserve")
 
+        if start == 10:
+            metadata = {
+                **(metadata or {}),
+                "B7": "Kode Risiko",
+                **{f"{_column(column)}9": f"({column})" for column in range(2, columns + 1)},
+            }
         if metadata:
             for address, value in metadata.items():
                 write(address, value)
@@ -269,15 +467,27 @@ class TemplateReport:
                 widths[col] = float(node.getAttribute("width") or 10)
         for offset, record in enumerate(records):
             row_number = start + offset
+            # Empty entries separate two numbered risks without interrupting continuation rows.
+            if record is None:
+                for col in range(1, columns + 1):
+                    cell_at(f"{_column(col)}{row_number}").setAttribute("s", self.annual_styles.separator)
+                merge = document.createElementNS(MAIN_NS, "mergeCell")
+                merge.setAttribute("ref", f"A{row_number}:{_column(columns)}{row_number}")
+                merges.appendChild(merge)
+                rows[row_number].setAttribute("ht", "9")
+                rows[row_number].setAttribute("customHeight", "1")
+                continue
             record = record(row_number) if callable(record) else record
-            height = 24
+            height = 26 if format_annual else 24
             for col, value in enumerate(record, 1):
-                write(f"{_column(col)}{row_number}", value)
+                write(f"{_column(col)}{row_number}", value, body=True)
                 if isinstance(value, str):
                     lines = sum(max(1, ceil(len(line) / max(5, widths.get(col, 15) - 1))) for line in value.split("\n"))
                     height = max(height, lines * 14 + 8)
             rows[row_number].setAttribute("ht", str(min(409, height)))
             rows[row_number].setAttribute("customHeight", "1")
+        if self.annual_styles:
+            merges.setAttribute("count", str(len(_elements(merges, "mergeCell"))))
         last = max(start, start + len(records) - 1)
         self.areas[name] = f"$A$1:${_column(columns)}${last}"
         # Remove comments about the template's sample records, preserving header notes.
@@ -286,7 +496,6 @@ class TemplateReport:
             relationships = minidom.parseString(self.files[relpath])
             for rel in relationships.getElementsByTagName("Relationship"):
                 if rel.getAttribute("Type").endswith("/comments"):
-                    import posixpath
                     comments_path = posixpath.normpath(posixpath.join("xl/worksheets", rel.getAttribute("Target")))
                     if comments_path in self.files:
                         comments = minidom.parseString(self.files[comments_path])
@@ -296,7 +505,8 @@ class TemplateReport:
                         self.files[comments_path] = comments.toxml(encoding="UTF-8")
         dimension = document.getElementsByTagName("dimension")
         if dimension:
-            dimension[0].setAttribute("ref", f"A1:{_column(max(columns, 20))}{max(last, max(rows))}")
+            last_column = columns if self.annual_styles else max(columns, 20)
+            dimension[0].setAttribute("ref", f"A1:{_column(last_column)}{max(last, max(rows))}")
         self.files[path] = document.toxml(encoding="UTF-8")
 
     def save(self):
@@ -314,6 +524,16 @@ class TemplateReport:
             area.setAttribute("localSheetId", str(index))
             area.appendChild(self.book.createTextNode(f"'{name}'!{self.areas[name]}"))
             names.appendChild(area)
+            if self.annual_styles and name != "Pelaporan Insidental":
+                titles = self.book.createElementNS(MAIN_NS, "definedName")
+                titles.setAttribute("name", "_xlnm.Print_Titles")
+                titles.setAttribute("localSheetId", str(index))
+                titles.appendChild(self.book.createTextNode(f"'{name}'!$7:$9"))
+                names.appendChild(titles)
+            if self.annual_styles and name == "Identifikasi Risiko":
+                for view in self.book.getElementsByTagName("workbookView"):
+                    view.setAttribute("activeTab", str(index))
+                    view.setAttribute("firstSheet", "0")
         for node in self.book.getElementsByTagName("calcPr"):
             node.setAttribute("fullCalcOnLoad", "1")
             node.setAttribute("forceFullCalc", "1")
@@ -327,6 +547,8 @@ class TemplateReport:
         self.files["xl/workbook.xml"] = self.book.toxml(encoding="UTF-8")
         self.files["xl/_rels/workbook.xml.rels"] = self.rels.toxml(encoding="UTF-8")
         self.files["[Content_Types].xml"] = self.types.toxml(encoding="UTF-8")
+        if self.annual_styles:
+            self.files["xl/styles.xml"] = self.annual_styles.document.toxml(encoding="UTF-8")
         output = BytesIO()
         with ZipFile(output, "w", compression=ZIP_DEFLATED) as destination:
             for name, content in self.files.items():
@@ -353,8 +575,8 @@ def _risk_values(likelihood, impact, likelihood_column, impact_column, row):
 
 
 def annual_risk_workbook(risks, *, division, year, download_mark=None):
-    report = TemplateReport()
-    report.add_identification_code_column()
+    report = TemplateReport(annual_layout=True)
+    report.add_risk_code_columns()
     risks = list(risks)
     metadata = {
         "C4": division.name if division else "Semua Divisi",
@@ -364,9 +586,10 @@ def annual_risk_workbook(risks, *, division, year, download_mark=None):
     identification, evaluation, treatments = [], [], []
     quarter_records = {quarter: [] for quarter in range(1, 5)}
     for number, risk in enumerate(risks, 1):
-        lines = [text.splitlines() or [""] for text in (
-            risk.strategic_objective, risk.indication or risk.description, risk.impact,
-        )]
+        if number > 1:
+            identification.append(None)
+            evaluation.append(None)
+        lines = [risk.strategic_objective.splitlines(), risk.indication_items, risk.impact.splitlines()]
         cause_rows = [(
             part, risk.get_controllability_display() if risk.controllability else "",
             "", "",
@@ -399,56 +622,60 @@ def annual_risk_workbook(risks, *, division, year, download_mark=None):
         for index, (control, effectiveness, notes) in enumerate(control_rows):
             evaluation.append(lambda row, n=number, r=risk, c=control, e=effectiveness,
                               notes=notes, first=index == 0: [
-                n if first else None, f"{r.risk_code}\n{r.title}" if first else None, c,
+                n if first else None, r.risk_code if first else None, r.title if first else None, c,
                 *["ü" if e == value else "" for value in ("ineffective", "adequate", "effective")],
-                *(_risk_values(r.residual_likelihood, r.residual_impact, "G", "H", row) if first else [None] * 4),
+                *(_risk_values(r.residual_likelihood, r.residual_impact, "H", "I", row) if first else [None] * 4),
                 "✓" if r.is_priority and first else "", r.evaluation_notes if first else notes,
             ])
         for index, treatment in enumerate(risk.treatments.all()):
+            if index == 0 and treatments:
+                treatments.append(None)
             treatments.append(lambda row, n=number, r=risk, t=treatment, first=index == 0: [
-                n if first else None, f"{r.risk_code}\n{r.title}" if first else None, t.option, t.action_plan,
-                *(_risk_values(r.expected_treatment.expected_likelihood, r.expected_treatment.expected_impact, "E", "F", row)
+                n if first else None, r.risk_code if first else None, r.title if first else None, t.option, t.action_plan,
+                *(_risk_values(r.expected_treatment.expected_likelihood, r.expected_treatment.expected_impact, "F", "G", row)
                   if first else [None] * 4),
                 t.target_date, t.responsible_person, t.notes,
             ])
         for monitoring in risk.monitorings.all():
             if monitoring.year != year:
                 continue
+            rows = quarter_records[monitoring.quarter]
+            if rows:
+                rows.append(None)
             actions = sorted(
-                monitoring.action_plans.all(),
+                monitoring.actions_with_plans,
                 key=lambda action: (action.treatment_id is None, action.treatment_id or 0, action.pk),
             ) or [None]
             for index, action in enumerate(actions):
                 def monitoring_row(row, m=monitoring, a=action, first=index == 0, n=number, r=risk):
-                    values = [n if first else None, f"{r.risk_code}\n{r.title}" if first else None,
-                              a.description if a else None, a.realization if a else None,
+                    values = [n if first else None, r.risk_code if first else None, r.title if first else None,
+                              a.plan_description if a else None, a.realization if a else None,
                               a.target_date if a else None, a.responsible_person if a else None]
                     if first:
-                        values += _risk_values(r.residual_likelihood, r.residual_impact, "G", "H", row)
-                        values += _risk_values(m.final_likelihood, m.final_impact, "K", "L", row)
+                        values += _risk_values(r.residual_likelihood, r.residual_impact, "H", "I", row)
+                        values += _risk_values(m.final_likelihood, m.final_impact, "L", "M", row)
                     else:
                         values += [None] * 8
                     expected = r.expected_treatment
-                    values += _risk_values(expected.expected_likelihood, expected.expected_impact, "O", "P", row) if first and expected else [None] * 4
+                    values += _risk_values(expected.expected_likelihood, expected.expected_impact, "P", "Q", row) if first and expected else [None] * 4
                     deviation = expected.expected_score - m.final_score if first and expected and expected.expected_score is not None else None
-                    values += [Formula(f"Q{row}-M{row if first else row - index}", deviation) if deviation is not None else None,
+                    values += [Formula(f"R{row}-N{row}", deviation) if deviation is not None else None,
                                "\n".join(filter(None, [m.evaluation_notes, m.business_environment_changes])) if first else None]
                     return values
-                quarter_records[monitoring.quarter].append(monitoring_row)
+                rows.append(monitoring_row)
     report.fill("Identifikasi Risiko", identification, 13,
-                metadata={**metadata, "B7": "Kode Risiko", "D7": "Nama Risiko",
-                          **{f"{_column(column)}9": f"({column})" for column in range(2, 14)}})
-    report.fill("Analisis & Evaluasi Risiko", evaluation, 12,
-                metadata={**metadata, "B7": "Kode Risiko / Nama Risiko"})
-    report.fill("Perlakuan Risiko", treatments, 11,
-                metadata={**metadata, "B7": "Kode Risiko / Nama Risiko"})
-    for quarter, name in [(1, "Pemantauan TW1"), (2, "Pemantauan TW2"), (3, "Pemantauan TW 3")]:
-        report.fill(name, quarter_records[quarter], 20,
-                    metadata={**metadata, "B7": "Kode Risiko / Nama Risiko"})
+                metadata={**metadata, "C2": f"Identifikasi Risiko — {year}"})
+    report.fill("Analisis & Evaluasi Risiko", evaluation, 13,
+                metadata={**metadata, "C2": f"Analisis dan Evaluasi Risiko — {year}"})
+    report.fill("Perlakuan Risiko", treatments, 12,
+                metadata={**metadata, "D2": f"Perlakuan Risiko — {year}"})
+    quarter_sheets = {1: "Pemantauan TW1", 2: "Pemantauan TW2", 3: "Pemantauan TW 3"}
     if quarter_records[4]:
         report.add_fourth_quarter()
-        report.fill("Pemantauan TW4", quarter_records[4], 20,
-                    metadata={**metadata, "B7": "Kode Risiko / Nama Risiko"})
+        quarter_sheets[4] = "Pemantauan TW4"
+    for quarter, name in quarter_sheets.items():
+        report.fill(name, quarter_records[quarter], 21,
+                    metadata={**metadata, "C2": f"Pemantauan Risiko Triwulan {quarter} — {year}"})
     # This system has no incidental-report records; return the original blank form.
     report.fill("Pelaporan Insidental", [], 17, start=7)
     if download_mark is not None:
@@ -459,25 +686,20 @@ def annual_risk_workbook(risks, *, division, year, download_mark=None):
 def empty_import_workbook():
     """Return the official workbook layout without any example risk data."""
     report = TemplateReport()
-    report.add_identification_code_column()
+    report.add_risk_code_columns()
     report.add_fourth_quarter()
     names = (
         ("Identifikasi Risiko", 13),
-        ("Analisis & Evaluasi Risiko", 12),
-        ("Perlakuan Risiko", 11),
-        ("Pemantauan TW1", 20),
-        ("Pemantauan TW2", 20),
-        ("Pemantauan TW 3", 20),
-        ("Pemantauan TW4", 20),
+        ("Analisis & Evaluasi Risiko", 13),
+        ("Perlakuan Risiko", 12),
+        ("Pemantauan TW1", 21),
+        ("Pemantauan TW2", 21),
+        ("Pemantauan TW 3", 21),
+        ("Pemantauan TW4", 21),
     )
     for name, columns in names:
-        if name == "Identifikasi Risiko":
-            headers = {"B7": "Kode Risiko", "D7": "Nama Risiko",
-                       **{f"{_column(column)}9": f"({column})" for column in range(2, 14)}}
-        else:
-            headers = {"B7": "Kode Risiko / Nama Risiko"}
         report.fill(name, [], columns, metadata={
-            "C4": "", "C5": "", "C6": "", **headers,
+            "C4": "", "C5": "", "C6": "",
         })
     report.fill("Pelaporan Insidental", [], 17, start=7,
                 metadata={"C4": "", "C5": "", "C6": ""})

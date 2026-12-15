@@ -55,6 +55,9 @@ class RiskTreatmentInlineForm(RiskTreatmentForm):
         fields = ["option", "action_plan", "expected_likelihood", "expected_impact",
                   "target_date", "responsible_person", "notes"]
 
+    def has_changed(self):
+        return any(field != "risk_index" for field in self.changed_data)
+
 
 class BaseRiskTreatmentFormSet(BaseInlineFormSet):
     def clean(self):
@@ -153,18 +156,48 @@ class RiskWorkbookImportForm(forms.Form):
         return workbook
 
 
+class RiskIndicationsWidget(forms.Widget):
+    template_name = "risk_management/additional_indications_widget.html"
+
+    def format_value(self, value):
+        return value or []
+
+    def value_from_datadict(self, data, files, name):
+        if name not in data:
+            return None
+        return data.getlist(name) if hasattr(data, "getlist") else data[name]
+
+
+class AdditionalIndicationsField(forms.Field):
+    widget = RiskIndicationsWidget
+
+    def to_python(self, value):
+        if isinstance(value, str):
+            value = [value]
+        return [item.strip() for item in (value or []) if item.strip()]
+
+    def bound_data(self, data, initial):
+        return initial if data is None else super().bound_data(data, initial)
+
+    def has_changed(self, initial, data):
+        return not self.disabled and data is not None and self.to_python(data) != (initial or [])
+
+
 class RiskRegisterForm(forms.ModelForm):
+    additional_indications = AdditionalIndicationsField(required=False)
+
     class Meta:
         model = RiskRegister
         fields = [
             "division", "risk_kind", "risk_source", "code_category", "title", "strategic_objective",
-            "indication", "cause", "controllability", "impact",
+            "indication", "additional_indications", "cause", "controllability", "impact",
             "inherent_likelihood", "inherent_impact", "existing_controls",
             "control_effectiveness", "is_priority",
             "residual_likelihood", "residual_impact",
             "identification_notes", "evaluation_notes",
         ]
         widgets = {
+            "title": forms.Textarea(attrs={"rows": 1}),
             "strategic_objective": forms.Textarea(attrs={"rows": 3}),
             "description": forms.Textarea(attrs={"rows": 4}),
             "indication": forms.Textarea(attrs={"rows": 3}),
@@ -262,11 +295,25 @@ class RiskRegisterForm(forms.ModelForm):
             risk.risk_officer = pic_name(users["risk_officer"])
         if not risk.pk:
             risk.category = "strategic" if risk.risk_kind == "A" else "operational"
-            risk.description = self.cleaned_data.get("indication") or risk.title
+            risk.description = "\n".join(risk.indication_items) or risk.title
         if commit:
             risk.save()
             self.save_m2m()
         return risk
+
+
+class RiskCreateForm(RiskRegisterForm):
+    risk_year = forms.TypedChoiceField(label="Tahun Risiko", coerce=int, required=False)
+
+    class Meta(RiskRegisterForm.Meta):
+        fields = ["risk_year", *RiskRegisterForm.Meta.fields]
+
+    def __init__(self, *args, available_years, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["risk_year"].choices = [(year, year) for year in available_years]
+
+    def clean_risk_year(self):
+        return self.cleaned_data["risk_year"] or self.initial["risk_year"]
 
 
 AdditionalRiskFormSet = formset_factory(
@@ -453,7 +500,9 @@ class MonitoringExcelActionForm(forms.ModelForm):
             treatment is None or treatment.pk != self.instance.treatment_id
         ):
             self.add_error("treatment", "Rencana perlakuan yang sudah terhubung tidak dapat diganti di pemantauan.")
-        if treatment:
+        if treatment and not treatment.has_action_plan:
+            self.add_error("treatment", "Perlakuan risiko ini belum memiliki rencana aksi.")
+        elif treatment:
             cleaned["description"] = treatment.action_plan
         return cleaned
 
@@ -466,6 +515,10 @@ class MonitoringExcelActionForm(forms.ModelForm):
 class BaseMonitoringExcelActionFormSet(BaseInlineFormSet):
     def clean(self):
         super().clean()
+        saved_treatments = {
+            action.treatment_id: action.pk for action in self.get_queryset()
+            if action.treatment_id
+        }
         seen_treatments = set()
         for form in self.forms:
             if not hasattr(form, "cleaned_data"):
@@ -476,6 +529,11 @@ class BaseMonitoringExcelActionFormSet(BaseInlineFormSet):
                     raise forms.ValidationError("Baris dari Perlakuan Risiko dikelola melalui bagian Perlakuan Risiko.")
                 continue
             if treatment:
+                saved_id = saved_treatments.get(treatment.pk)
+                if saved_id is not None and saved_id != form.instance.pk:
+                    raise forms.ValidationError(
+                        "Rencana aksi tersebut sudah tersimpan. Muat ulang halaman sebelum menyimpan perubahan."
+                    )
                 if treatment.pk in seen_treatments:
                     raise forms.ValidationError("Setiap perlakuan risiko hanya boleh muncul sekali dalam satu triwulan.")
                 seen_treatments.add(treatment.pk)

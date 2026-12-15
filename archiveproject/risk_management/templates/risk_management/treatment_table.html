@@ -1,5 +1,5 @@
 {% include 'risk_management/treatment_table_style.html' %}
-<div class="overflow-x-auto" role="region" aria-label="Tabel Perlakuan Risiko" tabindex="0">
+<div {% if table_id %}id="{{ table_id }}"{% endif %} class="overflow-x-auto" role="region" aria-label="Tabel Perlakuan Risiko" tabindex="0">
 <table class="treatment-table text-left text-sm">
     <colgroup><col class="treatment-number"><col class="treatment-name"><col class="treatment-text"><col class="treatment-text"><col class="treatment-score"><col class="treatment-score"><col class="treatment-score"><col class="treatment-level"><col class="treatment-date"><col class="treatment-owner"><col class="treatment-text"></colgroup>
     <thead class="bg-blue-900 text-white"><tr><th rowspan="2">No.</th><th rowspan="2">Nama Risiko</th><th rowspan="2">Opsi Perlakuan Risiko</th><th rowspan="2">Rencana Aksi Perlakuan Risiko</th><th colspan="4" class="text-center">Risiko yang Diharapkan</th><th rowspan="2">Jadwal Pelaksanaan</th><th rowspan="2">Penanggung Jawab</th><th rowspan="2">Keterangan</th></tr><tr><th>Kemungkinan</th><th>Dampak</th><th>Skor Risiko</th><th>Level Risiko</th></tr></thead>
