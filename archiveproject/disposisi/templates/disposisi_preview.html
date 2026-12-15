@@ -3,30 +3,49 @@
 {% load static disposisi_extras %}
    <head>
         <meta charset="UTF-8">
-        <title>Disposisi - {{ disposisi.nomor_agenda }}</title>
+        <meta name="viewport" content="width=device-width, initial-scale=1.0">
+        <title>{% if offline_review %}Tinjau Baju Surat{% elif disposisi.document_type == 'surat_keluar' or disposisi.document_type == 'surat_tugas_kuasa' %}Baju Surat {{ disposisi.document_label }}{% else %}Disposisi{% endif %} - {{ disposisi.nomor_agenda }}</title>
         <link rel="stylesheet" href="{% static 'css/disposisi_file.css' %}">
         <style>
-            .page { background-color: {{ disposisi.document_paper_color }}; }
+            .page { background-color: {{ disposisi.document_paper_color }}; font-family: Arial, sans-serif; }
             @page {
                 size: A4 portrait;
                 margin: 0;
+                background: {{ disposisi.print_paper_color }};
             }
             @media print {
                 .no-print { display: none; }
-                body { background: white; }
-                .page { box-shadow: none; margin: 0; }
+                html, body { width: 100%; margin: 0; background: white; }
+                .page {
+                    width: 100% !important;
+                    max-width: 210mm;
+                    margin: 0 auto !important;
+                    background-color: {{ disposisi.print_paper_color }} !important;
+                    box-shadow: none;
+                }
                 *{
                     -webkit-print-color-adjust: exact;
                     print-color-adjust: exact;
                 }
             }
+            .offline-review-navbar { height: auto; min-height: 52px; flex-wrap: wrap; gap: 8px; padding: 8px 12px; }
+            .offline-review-navbar .navbar-actions { flex-wrap: wrap; }
+            .perihal { grid-column: 1 / -1; }
+            .perihal-nota { grid-column: auto; }
+            @media screen and (max-width: 640px) {
+                .offline-review-navbar .navbar-actions { width: 100%; }
+                .offline-review-navbar .navbar-btn { justify-content: center; flex: 1 1 auto; }
+            }
         </style>
     </head>
 
     <body>
-        <nav class="no-print navbar">
-            <div class="navbar-brand">Lembar Disposisi {{ disposisi.document_label }}</div>
+        <nav class="no-print navbar{% if offline_review %} offline-review-navbar{% endif %}">
+            <div class="navbar-brand">{% if offline_review %}Tinjau Baju Surat{% elif disposisi.document_type == 'surat_keluar' or disposisi.document_type == 'surat_tugas_kuasa' %}Baju Surat {{ disposisi.document_label }}{% else %}Lembar Disposisi {{ disposisi.document_label }}{% endif %}</div>
             <div class="navbar-actions">
+                {% if offline_review %}
+                <a href="{% url 'disposisi:uploaddisposisi' disposisi.pk %}" class="navbar-btn">Kembali</a>
+                {% endif %}
                 <button type="button" id="printDisposition" class="navbar-btn" title="Cetak">
                     <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
                          stroke-width="1.5" stroke="currentColor">
@@ -39,8 +58,11 @@
                          stroke-width="1.5" stroke="currentColor">
                         <path stroke-linecap="round" stroke-linejoin="round" d="M9 8.25H7.5a2.25 2.25 0 0 0-2.25 2.25v9a2.25 2.25 0 0 0 2.25 2.25h9a2.25 2.25 0 0 0 2.25-2.25v-9a2.25 2.25 0 0 0-2.25-2.25H15M9 12l3 3m0 0 3-3m-3 3V2.25" />
                     </svg>
-                    <span>Simpan</span>
+                    <span>{% if offline_review %}Download PDF{% else %}Simpan{% endif %}</span>
                 </a>
+                {% if offline_review %}
+                <a href="{% url 'disposisi:uploadoffline' disposisi.pk %}" class="navbar-btn">Selanjutnya: Upload Disposisi</a>
+                {% endif %}
             </div>
         </nav>
 
@@ -50,78 +72,123 @@
 
             <div class="header">
                 <h1>PT. PANCA WIRA USAHA JAWA TIMUR</h1>
-                <h1>LEMBAR DISPOSISI</h1>
+                <h1>{% if disposisi.document_type == 'surat_keluar' or disposisi.document_type == 'surat_tugas_kuasa' %}{{ disposisi.document_label|upper }}{% else %}LEMBAR DISPOSISI{% endif %}</h1>
             </div>
 
+            {% if disposisi.document_type == 'surat_keluar' %}
+            {% include "partials/surat_keluar_cover.html" %}
+            {% elif disposisi.document_type == 'surat_tugas_kuasa' %}
+            {% include "partials/surat_tugas_kuasa_cover.html" %}
+            {% else %}
             <div class="grid">
                 <div class="cell border-bottom border-right border-top border-left">
                     <div class="label-row">
-                        <div class="label">Surat Dari</div><div class="colon">:</div>
+                        <div class="label">Surat Dari</div><div class="colon" aria-hidden="true"></div>
                         <div class="value">{{ disposisi.pengirim }}</div>
                     </div>
                 </div>
                 <div class="cell border-bottom border-top border-right">
                     <div class="label-row">
-                        <div class="label" style="width: 150px;">Diterima tanggal</div><div class="colon">:</div>
+                        <div class="label">Diterima tanggal</div><div class="colon" aria-hidden="true"></div>
                         <div class="value">{{ disposisi.tanggal_surat_diterima|date:"d F Y" }}</div>
                     </div>
                 </div>
-                <div class="cell border-bottom border-right border-left">
+                {% if disposisi.document_type == 'surat_masuk' %}<div class="cell border-bottom border-right border-left">
                     <div class="label-row">
-                        <div class="label">Tanggal Surat</div><div class="colon">:</div>
+                        <div class="label">No Surat</div><div class="colon" aria-hidden="true"></div>
+                        <div class="value">{{ disposisi.nomor_surat }}</div>
+                    </div>
+                </div>{% else %}<div class="cell border-bottom border-right border-left">
+                    <div class="label-row">
+                        <div class="label">Tanggal Surat</div><div class="colon" aria-hidden="true"></div>
+                        <div class="value">{{ disposisi.tanggal_surat|date:"d F Y" }}</div>
+                    </div>
+                </div>{% endif %}
+                <div class="cell border-bottom border-right">
+                    <div class="label-row">
+                        <div class="label">Nomor Agenda</div><div class="colon" aria-hidden="true"></div>
+                        <div class="value">{{ disposisi.nomor_agenda }}</div>
+                    </div>
+                </div>
+                {% if disposisi.document_type == 'surat_masuk' %}<div class="cell border-bottom border-right border-left">
+                    <div class="label-row">
+                        <div class="label">Tanggal Surat</div><div class="colon" aria-hidden="true"></div>
                         <div class="value">{{ disposisi.tanggal_surat|date:"d F Y" }}</div>
                     </div>
                 </div>
                 <div class="cell border-bottom border-right">
                     <div class="label-row">
-                        <div class="label" style="width: 150px;">Nomor Agenda</div><div class="colon">:</div>
-                        <div class="value">{{ disposisi.nomor_agenda }}</div>
+                        <div class="label">Klasifikasi</div><div class="colon" aria-hidden="true"></div>
+                        <div class="value">{{ disposisi.get_klasifikasi_display }}</div>
+                    </div>
+                </div>{% endif %}
+                <div class="cell border-right border-bottom border-left">
+                    <div class="label-row">
+                        <div class="label">Lampiran</div><div class="colon" aria-hidden="true"></div>
+                        <div class="value">{{ disposisi.lampiran }}</div>
                     </div>
                 </div>
-                <div class="cell perihal border-right border-bottom border-left">
+                {% if disposisi.document_type == 'nota_dinas' %}
+                <div class="cell border-bottom border-right">
                     <div class="label-row">
-                        <div class="label">Perihal</div><div class="colon">:</div>
+                        <div class="label">Klasifikasi</div><div class="colon" aria-hidden="true"></div>
+                        <div class="value">{{ disposisi.get_klasifikasi_display }}</div>
+                    </div>
+                </div>
+                <div class="cell perihal perihal-nota border-right border-bottom border-left">
+                    <div class="label-row">
+                        <div class="label">Perihal</div><div class="colon" aria-hidden="true"></div>
                         <div class="value">{{ disposisi.perihal }}</div>
                     </div>
                 </div>
-                <div class="tujuan-container border-bottom border-right" style="padding: 10px;">
-                    <div class="tujuan-title">
-                        <div class="label" style="width: 150px;">Diteruskan Kepada</div><div class="colon">:</div>
-                    </div>
+                {% endif %}
+                <div class="tujuan-container border-bottom border-right">
+                    <div class="tujuan-label">Diteruskan Kepada</div>
+                    <div class="recipient-list">
                     <div class="checkbox-row"><div class="checkbox">{% if 'direktur_utama' in selected_recipient_roles %}✓{% endif %}</div><span class="checkbox-text">Direktur Utama</span></div>
                     <div class="checkbox-row"><div class="checkbox">{% if 'direktur_umum' in selected_recipient_roles %}✓{% endif %}</div><span class="checkbox-text">Direktur</span></div>
                     <div class="checkbox-row"><div class="checkbox">{% if 'kadiv_akuntansi' in selected_recipient_roles %}✓{% endif %}</div><span class="checkbox-text">Kepala Divisi Akuntansi</span></div>
                     <div class="checkbox-row"><div class="checkbox">{% if 'kadiv_risiko' in selected_recipient_roles %}✓{% endif %}</div><span class="checkbox-text">Kepala Divisi Manajemen Risiko</span></div>
                     <div class="checkbox-row"><div class="checkbox">{% if 'kadiv_keuangan' in selected_recipient_roles %}✓{% endif %}</div><span class="checkbox-text">Kepala Divisi Keuangan</span></div>
-                    <div class="checkbox-row"><div class="checkbox">{% if 'kadiv_legal_umum' in selected_recipient_roles %}✓{% endif %}</div><span class="checkbox-text">Kepala Divisi Legal & Umum / Sekretaris Perusahaan</span></div>
+                    <div class="checkbox-row"><div class="checkbox">{% if 'kadiv_legal_umum' in selected_recipient_roles %}✓{% endif %}</div><span class="checkbox-text">Plt. Ketua Divisi Legal dan Umum / Sekretaris Perusahaan</span></div>
                     <div class="checkbox-row"><div class="checkbox">{% if 'kadiv_aset' in selected_recipient_roles %}✓{% endif %}</div><span class="checkbox-text">Kepala Divisi Aset</span></div>
                     <div class="checkbox-row"><div class="checkbox">{% if 'kadiv_spi' in selected_recipient_roles %}✓{% endif %}</div><span class="checkbox-text">Kepala SPI</span></div>
+                    <div class="checkbox-row"><div class="checkbox">{% if all_kadiv_selected %}✓{% endif %}</div><span class="checkbox-text">All Kadiv</span></div>
+                    <div class="checkbox-row"><div class="checkbox">{% if 'wirajatim_kso' in selected_recipient_roles %}✓{% endif %}</div><span class="checkbox-text">KSO</span></div>
+                    <div class="checkbox-row"><div class="checkbox"></div><span class="checkbox-text"><span class="other-recipient-value">........................</span></span></div>
+                    </div>
                 </div>
+                {% if disposisi.document_type != 'nota_dinas' %}<div class="cell perihal border-right border-bottom border-left">
+                    <div class="label-row">
+                        <div class="label">Perihal</div><div class="colon" aria-hidden="true"></div>
+                        <div class="value">{{ disposisi.perihal }}</div>
+                    </div>
+                </div>{% endif %}
             </div>
 
-            <div class="section-title">Isi Disposisi</div>
+            <div class="section-title">ISI DISPOSISI</div>
             {% if disposisi.tujuan == 'DIREKSI' %}
             <div class="disposisi-content dual-director-content">
                 <section class="director-entry">
-                    <div class="director-entry-content">{% if disposisi.isi_disposisi_dirut %}{{ disposisi.isi_disposisi_dirut|normalize_signature_layout }}{% else %}<span class="empty-content">Belum diisi.</span>{% endif %}</div>
+                    <div class="director-entry-content">{{ disposisi.isi_disposisi_dirut|signature_text }}</div>
                     {% if disposisi.dirut_signed_on %}<time class="signature-date" datetime="{{ disposisi.dirut_signed_on|date:'Y-m-d' }}">{{ disposisi.dirut_signed_on|date:'d-m-Y' }}</time>{% endif %}
+                    <div class="signature-above-date">{{ disposisi.isi_disposisi_dirut|signature_above_date }}</div>
                 </section>
                 {% if disposisi.isi_disposisi_direktur %}
                 <section class="director-entry">
-                    <div class="director-entry-content">{{ disposisi.isi_disposisi_direktur|normalize_signature_layout }}</div>
+                    <div class="director-entry-content">{{ disposisi.isi_disposisi_direktur|signature_text }}</div>
                     {% if disposisi.direktur_signed_on %}<time class="signature-date" datetime="{{ disposisi.direktur_signed_on|date:'Y-m-d' }}">{{ disposisi.direktur_signed_on|date:'d-m-Y' }}</time>{% endif %}
+                    <div class="signature-above-date">{{ disposisi.isi_disposisi_direktur|signature_above_date }}</div>
                 </section>
                 {% endif %}
             </div>
             {% else %}
             <div class="disposisi-content{% if disposisi.tujuan == 'DIRUT' %} director-only-content{% endif %}">
-                {% if disposisi.isi_disposisi %}
-                    {{ disposisi.isi_disposisi|normalize_signature_layout }}
-                {% else %}
-                    <span class="empty-content">Belum ada isi disposisi.</span>
-                {% endif %}
+                <div class="signature-text">{{ disposisi.isi_disposisi|signature_text }}</div>
                 {% if disposisi.signed_on %}<time class="signature-date" datetime="{{ disposisi.signed_on|date:'Y-m-d' }}">{{ disposisi.signed_on|date:'d-m-Y' }}</time>{% endif %}
+                <div class="signature-above-date">{{ disposisi.isi_disposisi|signature_above_date }}</div>
             </div>
+            {% endif %}
             {% endif %}
         </div>
         <script nonce="{{ request.csp_nonce }}">

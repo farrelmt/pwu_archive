@@ -2,6 +2,7 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.core.mail import send_mail
 from django.urls import reverse
+from django.db.models import Q
 
 from accounts.audit import record_activity
 from .models import Disposisi
@@ -18,9 +19,11 @@ def deliver_disposition_shared_notifications(
     actor = None
     if actor_id:
         actor = get_user_model().objects.filter(pk=actor_id).first()
+    user_filter = Q(role__in=recipient_roles)
+    if 'wirajatim_kso' in recipient_roles:
+        user_filter |= Q(username='wirajatim_kso')
     users = get_user_model().objects.filter(
-        is_active=True,
-        role__in=recipient_roles,
+        user_filter, is_active=True,
     ).order_by('pk')
     detail_url = (
         f"{settings.SYSTEM_BASE_URL}"
@@ -32,10 +35,14 @@ def deliver_disposition_shared_notifications(
         if not (user.email or '').strip():
             continue
         subject = f'NOTIFIKASI SISTEM ARSIP - {disposisi.nomor_agenda}'
+        number_line = (
+            f'Nomor surat: {disposisi.nomor_surat}\n'
+            if disposisi.document_type != 'nota_dinas' else ''
+        )
         body = (
             f'Yth. {user.get_full_name() or user.username},\n\n'
             f'Disposisi {disposisi.nomor_agenda} telah dibagikan kepada Anda.\n'
-            f'Nomor surat: {disposisi.nomor_surat}\n'
+            f'{number_line}'
             f'Perihal: {disposisi.perihal}\n\n'
             'Silakan buka dan terima disposisi. Isi deadline bersama tindak '
             'lanjut dan hasil akhir saat menyelesaikannya.\n\n'
@@ -86,9 +93,11 @@ def deliver_disposition_shared_notifications(
 def send_disposition_shared_notifications(*, request, disposisi, recipient_roles):
     """Queue disposition email delivery and return without waiting for SMTP."""
     recipient_roles = sorted(set(recipient_roles))
+    user_filter = Q(role__in=recipient_roles)
+    if 'wirajatim_kso' in recipient_roles:
+        user_filter |= Q(username='wirajatim_kso')
     queued_count = get_user_model().objects.filter(
-        is_active=True,
-        role__in=recipient_roles,
+        user_filter, is_active=True,
     ).exclude(email='').count()
     if not queued_count:
         return 0, 0

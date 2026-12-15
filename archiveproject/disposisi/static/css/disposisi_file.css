@@ -7,7 +7,7 @@
 body {
     min-height: 100vh;
     background-color: #1e3a5f;
-    font-family: Arial, Helvetica, sans-serif;
+    font-family: Arial, sans-serif;
     font-size: 14px;
     color: #000;
 }
@@ -126,7 +126,7 @@ body {
     padding: 10px;
     font-size: 20px;
     letter-spacing: 2px;
-    font-weight: 600;
+    font-weight: 700;
 }
 
 .grid {
@@ -136,7 +136,7 @@ body {
 }
 
 .cell {
-    padding: 10px;
+    padding: 0;
 }
 
 .border-top { border-top: 2px solid black;}
@@ -146,34 +146,48 @@ body {
 
 .label-row {
     display: flex;
+    align-items: stretch;
+    min-height: 100%;
 }
 
 .label {
-    width: 100px;
+    flex: 0 0 130px;
+    padding: 10px;
     font-weight: 500;
 }
 
 .colon {
-    width: 16px;
-    text-align: center;
+    flex: 0 0 0;
+    width: 0;
+    border-left: 2px solid black;
 }
 
 .value {
     flex: 1;
+    min-width: 0;
+    padding: 10px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
 }
 
 .perihal {
-    min-height: 180px;
+    grid-column: 1 / -1;
 }
 
 .tujuan-container {
-    padding: 10px;
+    display: grid;
+    grid-template-columns: 130px minmax(0, 1fr);
+    padding: 0;
 }
 
-.tujuan-title {
-    display: flex;
-    font-weight: bold;
-    margin-bottom: 10px;
+.tujuan-label {
+    padding: 10px;
+    font-weight: 400;
+}
+
+.recipient-list {
+    border-left: 2px solid black;
+    padding: 10px;
 }
 
 .checkbox-row {
@@ -183,6 +197,7 @@ body {
 }
 
 .checkbox {
+    flex: 0 0 16px;
     width: 16px;
     height: 16px;
     border: 1px solid black;
@@ -199,13 +214,24 @@ body {
     font-size: 14px;
 }
 
+.other-recipient-value {
+    margin-left: 6px;
+    position: relative;
+    top: 3px;
+}
+
+button, input, textarea, select {
+    font-family: Arial, sans-serif;
+}
+
 .section-title {
     text-align: center;
     margin-top: 30px;
-    font-size: 20px;
-    font-weight: 400;
+    font-size: 17px;
+    font-weight: 800;
+    text-transform: uppercase;
     text-decoration: underline;
-    text-underline-offset: 0.3em;
+    text-underline-offset: 0.1em;
 }
 
 .margin-1{
@@ -224,10 +250,14 @@ body {
 
 .disposisi-content {
     position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 150px;
+    align-content: start;
+    column-gap: 10px;
     min-height: 0;
-    flex: 1 1 auto;
+    flex: 0 0 auto;
     margin: 12px 24px 24px;
-    padding: 14px 160px 14px 14px;
+    padding: 14px;
     border: none;
     background: transparent;
     font-size: 14px;
@@ -236,8 +266,14 @@ body {
     overflow-wrap: anywhere;
 }
 .disposisi-content.director-only-content {
-    padding-right: 33.333%;
+    grid-template-columns: minmax(0, 2fr) minmax(150px, 1fr);
 }
+.disposisi-content > .signature-text { grid-column: 1; min-width: 0; }
+.disposisi-content > .signature-date { position: relative; top: auto; right: auto; grid-column: 2; align-self: end; justify-self: end; }
+.disposisi-content > .signature-above-date { position: relative; grid-column: 2; grid-row: 1; align-self: end; width: 150px; height: 0; }
+.signature-above-date:empty { display: none; }
+.disposisi-content .signature-above-date svg[data-signature-layout="above-date"],
+.disposisi-content .signature-above-date svg[data-signature-layout="below-date"] { position: absolute !important; top: auto !important; right: 0 !important; bottom: 27px !important; left: auto !important; display: block; max-width: 150px !important; max-height: 70px !important; margin: 0 auto; }
 
 .disposisi-content > svg[data-signature-overlay="true"] {
     position: absolute;
@@ -280,6 +316,8 @@ body {
 }
 .director-entry {
     position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(150px, 1fr);
     flex: 0 0 auto;
     min-height: 0;
     padding: 0;
@@ -287,13 +325,16 @@ body {
 }
 .director-entry-content {
     position: relative;
-    min-height: 100px;
+    grid-column: 1 / -1;
+    grid-row: 1;
+    min-height: 0;
     height: auto;
     padding: 4px 33.333% 4px 14px;
     overflow: visible;
 }
 .signature-date { position: absolute; right: 0; top: 78px; width: 150px; text-align: center; font-size: 13px; }
-.director-only-content .signature-date { top: calc(8% + 80px); }
+.director-entry > .signature-date { position: relative; top: auto; right: auto; grid-column: 2; grid-row: 1; align-self: end; justify-self: end; z-index: 6; }
+.director-entry > .signature-above-date { position: relative; grid-column: 2; grid-row: 1; align-self: end; width: 150px; height: 0; }
 .page { position: relative; }
 .director-entry-content > svg[data-signature-overlay="true"] {
     position: absolute;
@@ -309,4 +350,3 @@ body {
     display: block;
     max-width: 100%;
 }
-.empty-content { color: #666; font-style: italic; }

@@ -4,9 +4,15 @@ from .models import Disposisi
 
 
 PROCESSED_STATUSES = {
-    "DIAJUKAN", "DIISI", "DIBAGIKAN", "VERIFIKASI", "SELESAI",
+    "DIAJUKAN", "DIISI", "DIBAGIKAN", "VERIFIKASI", "SELESAI", "TUNGGU_TTD", "TERIMA_TTD",
 }
 SHARED_STATUSES = {"DIBAGIKAN", "VERIFIKASI", "SELESAI"}
+
+
+def recipient_role_for_user(user):
+    if user.username == 'wirajatim_kso':
+        return 'wirajatim_kso'
+    return user.role
 
 
 def visible_disposisi_for_user(user):
@@ -31,9 +37,10 @@ def visible_disposisi_for_user(user):
                 status_pengajuan__in=PROCESSED_STATUSES,
             )
 
-    if user.role in dict(Disposisi.SHARE_ROLE_CHOICES):
+    recipient_role = recipient_role_for_user(user)
+    if recipient_role in dict(Disposisi.SHARE_ROLE_CHOICES):
         filters |= Q(
-            shared_recipients__role=user.role,
+            shared_recipients__role=recipient_role,
             status_pengajuan__in=SHARED_STATUSES,
         )
 

@@ -1,45 +1,81 @@
 {% load disposisi_extras %}
 {% for disposisi in page_obj %}
+{% with pending_action=disposisi.pending_action preview_url="" %}
 
 <tr data-href="{% url 'disposisi:detaildisposisi' disposisi.pk %}"
     tabindex="0"
-    class="dataDis js-navigate-row cursor-pointer hover:bg-yellow-300 transition">
+    {% if pending_action %}data-pending-action="{{ pending_action.0 }}"{% endif %}
+    class="dataDis js-navigate-row cursor-pointer transition{% if not pending_action %} hover:bg-yellow-300{% endif %}">
     <td class="border px-4 py-2">{{ forloop.counter }}</td>
-    <td class="border px-4 py-2">{{ disposisi.tanggal_surat_diterima|tanggal_id }}</td>
+    <td class="border px-2 py-2">
+        {% if disposisi.signed_letter %}
+            {% url 'disposisi:preview_document' disposisi.pk 'surat-bertanda-tangan' as preview_url %}
+        {% elif is_letter_archive and disposisi.dokumen_surat_masuk %}
+            {% url 'disposisi:preview_document' disposisi.pk 'surat-masuk' as preview_url %}
+        {% elif not is_letter_archive and disposisi.dokumen_surat_masuk %}
+            {% url 'disposisi:combined_director_document' disposisi.pk as preview_url %}
+        {% elif not is_letter_archive %}
+            {% url 'disposisi:previewdisposisi' disposisi.pk as preview_url %}
+        {% endif %}
+        {% if preview_url or disposisi.source_document_url %}
+        <a href="{{ preview_url|default:disposisi.source_document_url }}" target="_blank" rel="noopener noreferrer"
+           {% if preview_url %}data-archive-preview data-preview-subject="{{ disposisi.perihal }}"{% endif %}
+           {% if disposisi.source_document_url %}data-preview-source="{{ disposisi.source_document_url }}"{% endif %}
+           {% if not is_letter_archive and disposisi.source_cover_url %}data-preview-cover="{{ disposisi.source_cover_url }}"{% endif %}
+           {% if not is_letter_archive and disposisi.dokumen_disposisi %}data-preview-upload="{% url 'disposisi:view_uploaded_disposisi' disposisi.pk %}"{% endif %}
+           class="inline-flex items-center justify-center gap-1 rounded-lg border border-blue-300 bg-white px-2 py-1.5 text-sm font-semibold text-blue-900 hover:bg-blue-50"
+           aria-label="Preview {{ document_label }} {{ disposisi.nomor_agenda }}">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true" class="h-4 w-4">
+                <path d="M2 12s3.6-6 10-6 10 6 10 6-3.6 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/>
+            </svg>
+            Preview
+        </a>
+        {% else %}
+        <span aria-label="Dokumen belum tersedia">—</span>
+        {% endif %}
+    </td>
+    {% if document_type != 'surat_keluar' and document_type != 'surat_tugas_kuasa' %}<td class="border px-4 py-2">{{ disposisi.tanggal_surat_diterima|tanggal_id }}</td>{% endif %}
     <td class="border px-4 py-2">{{ disposisi.nomor_agenda }}</td>
     <td class="border px-4 py-2">{{ disposisi.tanggal_surat|tanggal_id }}</td>
-    <td class="border px-4 py-2">{{ disposisi.nomor_surat }}</td>
+    {% if document_type != 'nota_dinas' %}<td class="border px-4 py-2">{{ disposisi.nomor_surat }}</td>{% endif %}
+    {% if document_type == 'surat_keluar' %}<td class="border px-4 py-2">{{ disposisi.get_klasifikasi_display }}</td>{% endif %}
     <td class="border px-4 py-2">{{ disposisi.pengirim }}</td>
-    <td class="border px-4 py-2">{{ disposisi.lampiran }}</td>
-    <td class="border px-4 py-2">{{ disposisi.get_tujuan_display }}</td>
-    <td class="border px-4 py-2">{{ disposisi.tembusan }}</td>
+    {% if document_type == 'surat_tugas_kuasa' %}<td class="border px-4 py-2">{{ disposisi.kepada }}</td><td class="border px-4 py-2">{{ disposisi.get_jenis_surat_display }}</td>{% endif %}
+    {% if document_type != 'surat_tugas_kuasa' %}<td class="border px-4 py-2">{{ disposisi.lampiran }}</td>{% endif %}
+    {% if document_type != 'surat_keluar' and document_type != 'surat_tugas_kuasa' %}<td class="border px-4 py-2">{{ disposisi.get_tujuan_display }}</td>{% endif %}
+    {% if document_type != 'surat_tugas_kuasa' %}<td class="border px-4 py-2">{{ disposisi.tembusan }}</td>{% endif %}
     <td class="border px-4 py-2 text-left">{{ disposisi.perihal|truncatechars:60 }}</td>
+    {% if is_letter_archive %}<td class="border px-4 py-2 text-left">{{ disposisi.petunjuk_no_surat_lain|truncatechars:60 }}</td><td class="border px-4 py-2 text-left">{{ disposisi.keterangan|truncatechars:60 }}</td>{% endif %}
     <td class="border px-4 py-2">
         <span class="inline-flex items-center justify-center rounded-full px-3 py-1 text-sm font-semibold
             {% if disposisi.status_pengajuan == 'DIBUAT' %}
                 bg-gray-200 text-gray-700
-            {% elif disposisi.status_pengajuan == 'DIAJUKAN' %}
+            {% elif disposisi.status_pengajuan == 'DIAJUKAN' or disposisi.status_pengajuan == 'TUNGGU_TTD' %}
                 bg-yellow-100 text-yellow-800
             {% elif disposisi.status_pengajuan == 'DIISI' %}
                 bg-blue-100 text-blue-900
             {% elif disposisi.status_pengajuan == 'DIBAGIKAN' %}
                 bg-blue-100 text-blue-900
-            {% elif disposisi.status_pengajuan == 'VERIFIKASI' %}
+            {% elif disposisi.status_pengajuan == 'VERIFIKASI' or disposisi.status_pengajuan == 'TERIMA_TTD' %}
                 bg-yellow-100 text-yellow-800
             {% elif disposisi.status_pengajuan == 'SELESAI' %}
                 bg-green-100 text-green-800
             {% else %}
                 bg-gray-200 text-gray-700
             {% endif %}">
-            {{ disposisi.get_status_pengajuan_display }}
+            {% if disposisi.requires_letter_signature and disposisi.status_pengajuan == 'DIBUAT' %}Siap Dikirim{% elif disposisi.status_pengajuan == 'SELESAI' and document_type == 'surat_keluar' or disposisi.status_pengajuan == 'SELESAI' and document_type == 'surat_tugas_kuasa' %}Selesai{% else %}{{ disposisi.get_status_pengajuan_display }}{% endif %}
         </span>
+        {% if pending_action and disposisi.status_pengajuan != 'VERIFIKASI' %}
+            <span class="mt-1 block text-sm font-semibold text-slate-800">Menunggu {{ pending_action.1 }}</span>
+        {% endif %}
     </td>
 </tr>
 
+{% endwith %}
 {% empty %}
 
 <tr>
-    <td colspan="11" class="py-4 text-center text-gray-500">
+    <td colspan="{% if document_type == 'nota_dinas' %}11{% elif document_type == 'surat_keluar' %}13{% else %}12{% endif %}" class="py-4 text-center text-gray-500">
         Tidak ada data
     </td>
 </tr>

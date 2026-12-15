@@ -6,7 +6,12 @@
     <h1 class="mb-4 text-xl font-bold text-blue-950">Edit {{ disposisi.document_label }}</h1>
     <form method="post" enctype="multipart/form-data">
     {% csrf_token %}
-        {% if disposisi.status_pengajuan != 'DIBUAT' %}
+        {% if disposisi.document_type == 'surat_keluar' or disposisi.document_type == 'surat_tugas_kuasa' %}
+        {% elif disposisi.status_pengajuan == 'SELESAI' and disposisi.document_type != 'surat_masuk' %}
+        <p class="mb-3 rounded border border-blue-200 bg-blue-50 p-3 text-sm text-blue-950">
+            Perubahan pada disposisi selesai akan disimpan tanpa mengubah status, isi, tanda tangan, atau penerima.
+        </p>
+        {% elif disposisi.status_pengajuan != 'DIBUAT' %}
         <p class="mb-3 rounded border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
             Menyimpan perubahan akan mengembalikan disposisi ke status Dibuat dan menghapus isi, tanda tangan, serta penerima.
         </p>
@@ -16,15 +21,22 @@
             {{ form.non_field_errors|striptags }} {{ form.dokumen_disposisi.errors|striptags }}
         </div>
         {% endif %}
+        {% if form.signature_destination.errors or disposisi.document_type == 'surat_tugas_kuasa' and form.errors %}
+        <div role="alert" class="mb-3 rounded border border-red-300 bg-red-50 p-3 text-sm text-red-700">
+            {% for field in form %}{% for error in field.errors %}<p>{{ field.label }}: {{ error }}</p>{% endfor %}{% endfor %}
+        </div>
+        {% endif %}
         <div class="space-y-2">
-            <div class="flex items-center justify-between">
+            {% if disposisi.document_type != 'surat_keluar' and disposisi.document_type != 'surat_tugas_kuasa' %}<div class="flex items-center justify-between">
                 <div class="flex">
                    <p class="text-md font-semibold w-60 my-1">Tanggal Surat Diterima</p>
                    <input type="date" name="tanggal_surat_diterima" id="date_tsd" style="color-scheme: light;"
                             class="border border-black rounded-md shadow-sm pl-1"
                             value="{{ disposisi.tanggal_surat_diterima|date:'Y-m-d' }}">
                 </div>
-                {% if disposisi.status_pengajuan == 'DIBUAT' %}<div>
+                {% if disposisi.document_type != 'nota_dinas' %}
+                {% if disposisi.document_type != 'surat_masuk' or disposisi.status_pengajuan != 'SELESAI' %}
+                {% if disposisi.status_pengajuan == 'DIBUAT' or disposisi.status_pengajuan == 'SELESAI' or disposisi.document_type == 'surat_masuk' and disposisi.is_legacy_import %}<div>
                     <button type="submit"
                        formaction="{% url 'disposisi:hapusdisposisi' disposisi.id %}"
                        formmethod="post"
@@ -34,7 +46,9 @@
                         Hapus
                     </button>
                 </div>{% endif %}
-            </div>
+                {% endif %}
+                {% endif %}
+            </div>{% endif %}
 
 <!--            <div class="flex items-center">-->
 <!--                <p class="text-md font-semibold w-60 my-1">Nomor Agenda</p>-->
@@ -57,28 +71,52 @@
                             value="{{ disposisi.tanggal_surat|date:'Y-m-d' }}">
             </div>
 
-            <div class="flex items-center">
+            {% if disposisi.document_type == 'surat_keluar' or disposisi.document_type == 'surat_tugas_kuasa' %}
+            <div class="flex items-center"><p class="text-md font-semibold w-60 my-1">{% if disposisi.document_type == 'surat_tugas_kuasa' %}No Surat{% else %}Nomor Surat{% endif %}</p><p class="text-sm text-slate-700">{{ disposisi.nomor_surat }} <span class="text-slate-500">(otomatis mengikuti tanggal surat)</span></p></div>
+            {% elif disposisi.document_type != 'nota_dinas' %}<div class="flex items-center">
                 <p class="text-md font-semibold w-60 my-1">Nomor Surat</p>
                 <input name="nomor_surat" required autocomplete="off" placeholder="{{ disposisi.nomor_surat }}"
                        value="{{ disposisi.nomor_surat }}"
                         class="border p-1 h-6 text-xs bg-white flex-grow" type="text">
-            </div>
+            </div>{% endif %}
+
+            {% if disposisi.document_type == 'surat_masuk' or disposisi.document_type == 'nota_dinas' or disposisi.document_type == 'surat_keluar' %}<div class="flex items-center">
+                <label for="klasifikasi" class="text-md font-semibold w-60 my-1">Klasifikasi</label>
+                <select name="klasifikasi" id="klasifikasi" class="border rounded-sm p-1 text-xs bg-white">
+                    <option value="">Pilih klasifikasi</option>
+                    {% for value, label in form.fields.klasifikasi.choices %}{% if value %}<option value="{{ value }}" {% if form.klasifikasi.value == value %}selected{% endif %}>{{ label }}</option>{% endif %}{% endfor %}
+                </select>
+                {% if form.klasifikasi.errors %}<p class="text-sm text-red-700">{{ form.klasifikasi.errors|striptags }}</p>{% endif %}
+            </div>{% endif %}
 
             <div class="flex items-center">
-                <p class="text-md font-semibold w-60 my-1">Pengirim</p>
+                <p class="text-md font-semibold w-60 my-1">{% if disposisi.document_type == 'surat_keluar' %}Kepada Yth.{% elif disposisi.document_type == 'surat_tugas_kuasa' %}Dari{% else %}Pengirim{% endif %}</p>
                 <input name="pengirim" required autocomplete="off" placeholder="{{ disposisi.pengirim }}"
                        value="{{disposisi.pengirim }}"
                         class="border p-1 h-6 text-xs bg-white flex-grow" type="text">
             </div>
 
+            {% if disposisi.document_type == 'surat_tugas_kuasa' %}
             <div class="flex items-center">
+                <label for="kepada" class="text-md font-semibold w-60 my-1">Kepada</label>
+                <input name="kepada" id="kepada" required value="{{ form.kepada.value|default_if_none:'' }}" class="border p-1 h-6 text-xs bg-white flex-grow" type="text">
+            </div>
+            <div class="flex items-center">
+                <label for="jenis_surat" class="text-md font-semibold w-60 my-1">Jenis Surat</label>
+                <select name="jenis_surat" id="jenis_surat" required class="border rounded-sm p-1 text-xs bg-white">
+                    <option value="">Pilih jenis surat</option>
+                    {% for value, label in form.fields.jenis_surat.choices %}{% if value %}<option value="{{ value }}" {% if form.jenis_surat.value == value %}selected{% endif %}>{{ label }}</option>{% endif %}{% endfor %}
+                </select>
+            </div>
+            {% endif %}
+            {% if disposisi.document_type != 'surat_tugas_kuasa' %}<div class="flex items-center">
                 <p class="text-md font-semibold w-60 my-1">Lampiran</p>
                 <input name="lampiran" required autocomplete="off" placeholder="{{ disposisi.lampiran }}"
                        value="{{ disposisi.lampiran }}"
                         class="border p-1 h-6 text-xs bg-white flex-grow" type="text">
-            </div>
+            </div>{% endif %}
 
-            <div class="flex items-center">
+            {% if disposisi.document_type != 'surat_keluar' and disposisi.document_type != 'surat_tugas_kuasa' %}<div class="flex items-center">
                 <p class="text-md font-semibold w-60 my-1">Tujuan</p>
                 <select name="tujuan" required
                         class="border rounded-sm w-36 p-1 text-xs bg-white">
@@ -102,14 +140,14 @@
                     </option>
                 </select>
                 {% if form.tujuan.errors %}<p class="text-sm text-red-700">{{ form.tujuan.errors|striptags }}</p>{% endif %}
-            </div>
+            </div>{% endif %}
 
-            <div class="flex items-center">
+            {% if disposisi.document_type != 'surat_tugas_kuasa' %}<div class="flex items-center">
                 <p class="text-md font-semibold w-60 my-1">Tembusan</p>
                 <input name="tembusan" required autocomplete="off" placeholder="{{ disposisi.tembusan }}"
                        value="{{ disposisi.tembusan }}"
                         class="border p-1 h-6 text-xs bg-white flex-grow" type="text">
-            </div>
+            </div>{% endif %}
 
             <div class="flex items-center">
                 <p class="text-md font-semibold w-60 my-1">Perihal</p>
@@ -117,7 +155,23 @@
                     class="border p-1 h-20 text-xs bg-white flex-grow resize-none" maxlength="500"
                 >{{disposisi.perihal}}</textarea>
             </div>
+            {% if form.petunjuk_no_surat_lain %}
+            <div class="flex items-start">
+                <label for="petunjuk_no_surat_lain" class="text-md font-semibold w-60 my-1">{{ form.petunjuk_no_surat_lain.label }}</label>
+                <textarea name="petunjuk_no_surat_lain" id="petunjuk_no_surat_lain" class="border p-1 h-20 text-xs bg-white flex-grow">{{ form.petunjuk_no_surat_lain.value|default_if_none:'' }}</textarea>
+            </div>
+            <div class="flex items-start">
+                <label for="keterangan" class="text-md font-semibold w-60 my-1">{{ form.keterangan.label }}</label>
+                <textarea name="keterangan" id="keterangan" class="border p-1 h-20 text-xs bg-white flex-grow">{{ form.keterangan.value|default_if_none:'' }}</textarea>
+            </div>
+            {% endif %}
 
+            {% if form.signature_destination %}
+            <div class="flex items-center">
+                <label for="{{ form.signature_destination.id_for_label }}" class="text-md font-semibold w-60 my-1">Tanda tangan surat</label>
+                {{ form.signature_destination }}
+            </div>
+            {% endif %}
             <div class="flex items-center">
                 <p class="text-md font-semibold w-60 my-1">Dokumen {{ disposisi.document_label }}</p>
 
@@ -151,16 +205,16 @@
                     <span
                         id="fileNameSurat"
                         class="text-xs text-gray-600 truncate max-w-xs"
-                        data-dokumensurat="{% url 'disposisi:download_document' disposisi.pk 'surat-masuk' %}"
+                        data-dokumensurat="{% if disposisi.dokumen_surat_masuk %}{% url 'disposisi:download_document' disposisi.pk 'surat-masuk' %}{% endif %}"
                    >
-                        {{disposisi.name_dokumen_surat_masuk}}
+                        {% if disposisi.dokumen_surat_masuk %}{{disposisi.name_dokumen_surat_masuk}}{% else %}Belum ada file{% endif %}
                         <br>
                     </span>
 
                 </div>
             </div>
 
-            {% if disposisi.status_pengajuan == 'NOTDIISI' %}
+            {% if disposisi.status_pengajuan == 'NOTDIISI' or disposisi.status_pengajuan == 'SELESAI' and disposisi.tipe_disposisi == 'OFFLINE' %}
             <div class="flex items-center" id="editFileDisposisi">
                 <p class="text-md font-semibold w-60 my-1">Disposisi</p>
 
@@ -211,15 +265,22 @@
 
         <br/>
 
-        <div class="fixed bottom-0 left-25 right-0 flex justify-between px-5 py-3 shadow-lg">
-            <a href="{% url 'disposisi:detaildisposisi' disposisi.id %}"
-               class="bg-blue-950 text-white font-semibold rounded w-30 h-10 text-md
-                      hover:bg-blue-900 flex items-center justify-center">
-                Kembali
-            </a>
-
+        <div class="fixed bottom-0 left-0 right-0 flex justify-between bg-white/95 px-5 py-3 shadow-lg lg:left-64">
+            <div class="flex items-center gap-2">
+                <a href="{% url 'disposisi:detaildisposisi' disposisi.pk %}"
+                   class="inline-flex h-10 items-center justify-center rounded border border-blue-950 px-4 text-sm font-semibold text-blue-950 hover:bg-blue-50">Kembali</a>
+                {% if disposisi.document_type == 'nota_dinas' or disposisi.document_type == 'surat_keluar' or disposisi.document_type == 'surat_tugas_kuasa' or disposisi.document_type == 'surat_masuk' and disposisi.status_pengajuan == 'SELESAI' %}
+                {% if disposisi.status_pengajuan == 'DIBUAT' or disposisi.status_pengajuan == 'SELESAI' %}
+                <button type="submit"
+                        formaction="{% url 'disposisi:hapusdisposisi' disposisi.id %}"
+                        formmethod="post"
+                        data-confirm="Yakin Ingin Menghapus Disposisi Ini?"
+                        class="inline-flex h-10 items-center justify-center rounded border border-red-300 bg-white px-4 text-sm font-semibold text-red-700 hover:bg-red-50 cursor-pointer">Hapus</button>
+                {% endif %}
+                {% endif %}
+            </div>
             <button type="submit" id="submitBtn"
-                    {% if disposisi.status_pengajuan != 'DIBUAT' %}data-confirm="Kembalikan disposisi ke status Dibuat dan hapus progres sebelumnya?"{% endif %}
+                    {% if disposisi.status_pengajuan != 'DIBUAT' and disposisi.document_type == 'surat_masuk' or disposisi.status_pengajuan != 'DIBUAT' and disposisi.status_pengajuan != 'SELESAI' %}data-confirm="Kembalikan disposisi ke status Dibuat dan hapus progres sebelumnya?"{% endif %}
                     class="bg-blue-950 text-white font-semibold rounded w-30 h-10 text-md
                     hover:bg-blue-900 cursor-pointer">
                 Simpan

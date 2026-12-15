@@ -1,0 +1,44 @@
+<style nonce="{{ request.csp_nonce }}">
+.pwu-sidebar{background:linear-gradient(180deg,#fff 0%,#f8fafc 100%)!important;box-shadow:6px 0 24px #0f172a08;transition:transform .22s ease!important}
+.pwu-sidebar nav{min-height:0;overflow-y:auto;overscroll-behavior:contain}
+.pwu-sidebar nav a{border:1px solid transparent;transition:background .15s,border-color .15s;min-height:44px}
+.pwu-sidebar nav a:hover{background:#eff6ff;border-color:#bfdbfe}
+.pwu-sidebar nav a[aria-current="page"]{background:#eff6ff;border-color:#bfdbfe;box-shadow:inset 3px 0 #2563eb;color:#1e40af}
+.pwu-sidebar a:focus-visible,.pwu-sidebar button:focus-visible,.pwu-sidebar-toggle:focus-visible{outline:3px solid #60a5fa;outline-offset:3px}
+.pwu-sidebar-toggle{position:fixed;left:244px;top:50%;z-index:60;display:none;align-items:center;justify-content:center;width:28px;height:56px;border:1px solid #cbd5e1;border-radius:12px;background:white;color:#1e3a8a;box-shadow:0 4px 16px #0f172a18;cursor:pointer;transition:left .22s ease}
+.pwu-sidebar-toggle:hover{background:#eff6ff}.pwu-sidebar-toggle svg{width:18px;height:18px}
+@media(min-width:1024px){.pwu-sidebar-toggle{display:flex}.pwu-sidebar-hidden .pwu-sidebar{transform:translateX(-100%)!important;visibility:hidden}.pwu-sidebar-hidden .pwu-sidebar-toggle{left:0;border-radius:0 12px 12px 0}.pwu-sidebar-hidden > .pwu-sidebar-toggle svg{transform:rotate(180deg)}.pwu-sidebar-hidden main{padding-left:0!important}body>main{transition:padding-left .22s ease}}
+/* The archive control lives in the header, outside the document's reading area. */
+#archiveSidebarToggleSlot { display: inline-flex; flex: none; margin-inline-end: .5rem; }
+#archiveSidebarToggleSlot .pwu-sidebar-toggle {
+    position: static;
+    width: 2.5rem;
+    height: 2.5rem;
+    border: 0;
+    border-radius: .75rem;
+    background: transparent;
+    color: inherit;
+    box-shadow: none;
+}
+#archiveSidebarToggleSlot .pwu-sidebar-toggle:hover { background: #ffffff1a; }
+#archiveSidebarToggleSlot .pwu-sidebar-toggle svg { width: 1.5rem; height: 1.5rem; }
+#sidebarBackdrop { top: 4rem; }
+@media(prefers-reduced-motion:reduce){.pwu-sidebar,.pwu-sidebar-toggle,body>main{transition:none!important}}
+</style>
+<script nonce="{{ request.csp_nonce }}">
+(()=>{
+ const side=document.querySelector('#sidebar,#inventorySidebar,#koperasiSidebar,#riskSidebar');
+ if(!side)return;
+ side.classList.add('pwu-sidebar');
+ const button=document.createElement('button');button.type='button';button.className='pwu-sidebar-toggle';button.setAttribute('aria-controls',side.id);
+ const archiveToggleSlot=document.getElementById('archiveSidebarToggleSlot');
+ const iconPath = archiveToggleSlot ? 'M4 6h16M4 12h16M4 18h16' : 'm15 18-6-6 6-6';
+ button.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" d="' + iconPath + '"/></svg>';
+ (archiveToggleSlot || document.body).append(button);
+ const set=(hidden)=>{document.body.classList.toggle('pwu-sidebar-hidden',hidden);button.setAttribute('aria-expanded',String(!hidden));button.title=hidden?'Buka sidebar':'Tutup sidebar';button.setAttribute('aria-label',button.title);try{localStorage.setItem('pwuSidebarCollapsed',hidden?'1':'0')}catch(e){}};
+ let hidden=false;try{hidden=localStorage.getItem('pwuSidebarCollapsed')==='1'}catch(e){}set(hidden);
+ button.addEventListener('click',()=>set(!document.body.classList.contains('pwu-sidebar-hidden')));
+ side.querySelectorAll('nav a').forEach(link=>{if([...link.classList].some(c=>c.endsWith('-active')))link.setAttribute('aria-current','page')});
+ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&window.innerWidth<1024){document.querySelector('#sidebarBackdrop,#inventoryBackdrop,#koperasiBackdrop,#riskBackdrop')?.click()}});
+})();
+</script>

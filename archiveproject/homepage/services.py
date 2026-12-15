@@ -1,12 +1,7 @@
 from django.db.models import Q
 
 from disposisi.models import Disposisi
-
-
-PROCESSED_STATUSES = [
-    'DIAJUKAN', 'DIISI', 'DIBAGIKAN', 'VERIFIKASI', 'SELESAI',
-]
-SHARED_STATUSES = ['DIBAGIKAN', 'VERIFIKASI', 'SELESAI']
+from disposisi.access import PROCESSED_STATUSES, SHARED_STATUSES, recipient_role_for_user
 
 
 def inbox_disposisi_for_user(user):
@@ -40,7 +35,6 @@ def inbox_disposisi_for_user(user):
                 tujuan='DIREKSI',
                 isi_disposisi_dirut__gt='',
                 dirut_reviewed_at__isnull=False,
-                isi_disposisi_direktur='',
             )
 
         if user.role == 'sekretaris':
@@ -49,25 +43,39 @@ def inbox_disposisi_for_user(user):
                 tujuan='DIREKSI',
                 isi_disposisi_dirut__gt='',
                 dirut_reviewed_at__isnull=True,
-                isi_disposisi_direktur='',
             )
 
+        recipient_role = recipient_role_for_user(user)
         if (
-            user.role in dict(Disposisi.SHARE_ROLE_CHOICES)
-            and user.role not in Disposisi.INFORMATIONAL_RECIPIENT_ROLES
+            recipient_role in dict(Disposisi.SHARE_ROLE_CHOICES)
+            and recipient_role not in Disposisi.INFORMATIONAL_RECIPIENT_ROLES
         ):
             filters |= Q(
                 status_pengajuan='DIBAGIKAN',
-                shared_recipients__role=user.role,
+                shared_recipients__role=recipient_role,
                 shared_recipients__agreed_at__isnull=True,
             )
 
-    if not filters:
+    letter_actions = Q()
+    if user.is_superuser:
+        letter_actions = Q(status_pengajuan__in=['TUNGGU_TTD', 'TERIMA_TTD'])
+    elif user.role == 'sekretaris':
+        letter_actions = Q(status_pengajuan='TERIMA_TTD')
+    elif user.role == 'direktur_utama':
+        letter_actions = Q(status_pengajuan='TUNGGU_TTD', tujuan='DIRUT')
+    elif user.role in {'direktur', 'direktur_umum'}:
+        letter_actions = Q(status_pengajuan='TUNGGU_TTD', tujuan='DIR')
+
+    if not (filters or letter_actions):
         return Disposisi.objects.none()
-    return Disposisi.objects.filter(
-        filters,
-        tipe_disposisi='ONLINE',
-    ).distinct()
+    disposition_methods = Q(tipe_disposisi='ONLINE') | Q(
+        tipe_disposisi='OFFLINE',
+        status_pengajuan__in=['DIISI', 'DIBAGIKAN', 'VERIFIKASI'],
+    )
+    actions = filters & disposition_methods if filters else Q(pk__in=[])
+    if letter_actions:
+        actions |= letter_actions & Q(document_type__in=Disposisi.SIMPLE_ARCHIVE_TYPES)
+    return Disposisi.objects.filter(actions).distinct()
 
 
 def related_disposisi_for_user(user):
@@ -90,9 +98,10 @@ def related_disposisi_for_user(user):
             status_pengajuan__in=PROCESSED_STATUSES,
         )
 
-    if user.role in dict(Disposisi.SHARE_ROLE_CHOICES):
+    recipient_role = recipient_role_for_user(user)
+    if recipient_role in dict(Disposisi.SHARE_ROLE_CHOICES):
         filters |= Q(
-            shared_recipients__role=user.role,
+            shared_recipients__role=recipient_role,
             status_pengajuan__in=SHARED_STATUSES,
         )
 

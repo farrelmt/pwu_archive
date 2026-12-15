@@ -1,4 +1,5 @@
-from django.urls import path
+from django.urls import path, re_path
+from django.views.generic import RedirectView
 from . import views
 from django.conf import settings
 from django.conf.urls.static import static
@@ -14,7 +15,9 @@ urlpatterns = [
     path('member/<int:pk>/hapus/', views.member_delete, name='member_delete'),
     path('settings/', views.personal_settings, name='personal_settings'),
     path('nota-dinas/', views.nota_dinas, name='notadinas'),
+    re_path(r'^notadinas/?$', RedirectView.as_view(pattern_name='homepage:notadinas', permanent=False)),
     path('surat-keluar/', views.surat_keluar, name='suratkeluar'),
+    path('surat-tugas-kuasa/', views.surat_tugas_kuasa, name='surattugaskuasa'),
     path('inbox/', views.inbox, name='inbox'),
     path('monitor/', views.monitoring, name='monitor'),
     path('divisi/', views.divisi, name='divisi'),

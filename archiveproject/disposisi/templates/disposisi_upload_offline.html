@@ -10,13 +10,14 @@
 
         <div class="mb-6 text-center">
             <h1 class="text-2xl font-bold text-blue-950">Upload Disposisi Offline</h1>
-            <p class="mt-2 text-sm text-gray-600">{{ disposisi.nomor_surat }} — {{ disposisi.perihal }}</p>
+            <p class="mt-2 text-sm text-gray-600">Nomor agenda: {{ disposisi.nomor_agenda }}</p>
         </div>
 
         {% if form.errors or share_form.errors %}
         <div class="mb-5 rounded border border-red-300 bg-red-50 p-4 text-sm text-red-800">
             {{ form.dokumen_disposisi.errors }}
             {{ share_form.recipients.errors }}
+            {{ share_form.other_recipient.errors }}
         </div>
         {% endif %}
 
@@ -51,10 +52,15 @@
                 </label>
                 {% endfor %}
             </fieldset>
+            <div class="mt-4">
+                <label for="{{ share_form.other_recipient.id_for_label }}" class="block text-sm font-semibold text-gray-900">Penerima lainnya</label>
+                <p class="mt-1 text-xs text-gray-600">Centang Lainnya lalu isi nama atau jabatan. All Kadiv membagikan kepada semua Kepala Divisi.</p>
+                {{ share_form.other_recipient }}
+            </div>
         </section>
 
         <div class="fixed bottom-0 left-0 right-0 z-20 flex justify-between bg-white/95 px-4 py-3 shadow-lg backdrop-blur lg:left-64">
-            <a href="{% url 'disposisi:uploaddisposisi' disposisi.id %}"
+            <a href="{% url 'disposisi:reviewoffline' disposisi.id %}"
                class="inline-flex h-10 items-center justify-center rounded border border-blue-950 bg-white px-5 text-sm font-semibold text-blue-950 hover:bg-blue-50">
                 Kembali
             </a>
@@ -102,6 +108,13 @@
         if (!document.querySelector('input[name="recipients"]:checked')) {
             event.preventDefault();
             alert('Pilih minimal satu tujuan disposisi.');
+            return;
+        }
+        if (document.querySelector('input[name="recipients"][value="other"]:checked')
+            && !document.getElementById('id_other_recipient').value.trim()) {
+            event.preventDefault();
+            alert('Tulis penerima lainnya.');
+            document.getElementById('id_other_recipient').focus();
             return;
         }
         if (!confirm('Upload dan bagikan disposisi offline kepada penerima yang dipilih?')) {

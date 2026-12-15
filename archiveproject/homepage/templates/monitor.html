@@ -95,7 +95,9 @@
                         <td class="border px-3 py-2">{{ disposisi.get_tujuan_display }}</td>
                         <td class="border px-3 py-2 text-left">{{ disposisi.perihal|truncatechars:80 }}</td>
                         <td class="border px-3 py-2">
-                            {% if not is_inbox %}
+                            {% if disposisi.requires_letter_signature %}
+                                {% if disposisi.status_pengajuan == 'SELESAI' %}Selesai{% elif disposisi.status_pengajuan == 'DIBUAT' %}Siap Dikirim{% else %}{{ disposisi.get_status_pengajuan_display }}{% endif %}
+                            {% elif not is_inbox %}
                                 {{ disposisi.get_status_pengajuan_display }}
                             {% elif disposisi.status_pengajuan == 'DIAJUKAN' %}
                                 Menunggu Direktur

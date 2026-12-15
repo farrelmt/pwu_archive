@@ -1,12 +1,62 @@
 {% extends 'home_base.html' %}
 {% block title %}{{ document_label }} - Tambah {{ document_label }}{% endblock %}
 {% block content %}
+<style>
+    .create-page { max-width: 1040px; margin: 0 auto; padding: 24px 20px 116px; }
+    .create-heading { margin-bottom: 24px; }
+    .create-eyebrow { color: #1d4ed8; font-size: 12px; font-weight: 700; letter-spacing: .12em; text-transform: uppercase; }
+    .create-heading h1 { margin: 6px 0 4px; color: #172554; font-size: 28px; font-weight: 750; line-height: 1.2; }
+    .create-heading p { color: #64748b; font-size: 14px; }
+    .create-card { margin-top: 18px; padding: 24px; border: 1px solid #dbe3ee; border-radius: 16px; background: #fff; box-shadow: 0 5px 18px rgba(15, 23, 42, .04); }
+    .create-card-heading { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 20px; }
+    .create-step { display: flex; flex: 0 0 30px; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 9px; background: #dbeafe; color: #1e3a8a; font-size: 13px; font-weight: 700; }
+    .create-card-heading h2 { color: #172554; font-size: 17px; font-weight: 700; line-height: 1.3; }
+    .create-card-heading p { margin-top: 3px; color: #64748b; font-size: 13px; }
+    .create-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 20px; }
+    .create-field { min-width: 0; }
+    .create-field-wide { grid-column: 1 / -1; }
+    .create-field label { display: block; margin-bottom: 7px; color: #334155; font-size: 14px; font-weight: 650; }
+    .create-field label .required { color: #dc2626; }
+    .create-field input, .create-field select, .create-field textarea { display: block; width: 100%; min-height: 44px; padding: 10px 13px; border: 1px solid #cbd5e1; border-radius: 10px; background: #fff; color: #0f172a; font-size: 14px; outline: none; transition: border-color .15s, box-shadow .15s; }
+    .create-field input[type="date"] { color-scheme: light; }
+    .create-field input[type="date"]::-webkit-calendar-picker-indicator { opacity: .8; filter: brightness(0); cursor: pointer; }
+    .create-field textarea { min-height: 104px; resize: vertical; }
+    .create-field input:focus, .create-field select:focus, .create-field textarea:focus { border-color: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, .13); }
+    .create-field input[data-create-invalid="true"], .create-field select[data-create-invalid="true"], .create-field textarea[data-create-invalid="true"] { border-color: #dc2626; box-shadow: 0 0 0 2px rgba(220, 38, 38, .12); }
+    .create-upload { padding: 22px; border: 1.5px dashed #93a9c7; border-radius: 12px; background: #f8fbff; }
+    .create-upload-title { color: #172554; font-size: 14px; font-weight: 650; }
+    .create-upload-note { margin-top: 4px; color: #64748b; font-size: 13px; }
+    .create-upload-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-top: 16px; }
+    .create-file-button, .create-preview-button { display: inline-flex; min-height: 40px; align-items: center; justify-content: center; padding: 0 16px; border-radius: 9px; font-size: 14px; font-weight: 650; cursor: pointer; }
+    .create-file-button { border: 1px solid #1e3a8a; background: #1e3a8a; color: #fff; }
+    .create-file-button:hover { background: #172554; }
+    .create-preview-button { border: 1px solid #cbd5e1; background: #fff; color: #1e3a8a; }
+    .create-preview-button:hover { background: #eff6ff; }
+    .create-preview-button.hidden, .create-file-input { display: none; }
+    .create-file-button[data-create-invalid="true"] { outline: 2px solid #dc2626; outline-offset: 2px; }
+    .create-file-name { max-width: 100%; overflow: hidden; color: #475569; font-size: 13px; text-overflow: ellipsis; white-space: nowrap; }
+    .create-actions { position: fixed; right: 0; bottom: 0; left: 0; z-index: 30; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 20px; border-top: 1px solid #dbe3ee; background: rgba(255, 255, 255, .97); box-shadow: 0 -8px 25px rgba(15, 23, 42, .07); }
+    .create-back, .create-submit { display: inline-flex; min-width: 112px; height: 42px; align-items: center; justify-content: center; padding: 0 18px; border-radius: 10px; font-size: 14px; font-weight: 700; text-decoration: none; cursor: pointer; }
+    .create-back { border: 1px solid #cbd5e1; background: #fff; color: #334155; }
+    .create-back:hover { background: #f8fafc; }
+    .create-submit { border: 1px solid #172554; background: #172554; color: #fff; }
+    .create-submit:hover { background: #1e3a8a; }
+    @media (min-width: 1024px) { .create-actions { left: 16rem; } }
+    @media (max-width: 640px) { .create-page { padding: 18px 14px 112px; } .create-heading h1 { font-size: 24px; } .create-card { padding: 18px; } .create-grid { grid-template-columns: 1fr; gap: 16px; } .create-field-wide { grid-column: auto; } }
+</style>
 
-<div class="bg-gray-50/10 p-4 select-none w-full">
-    <h1 class="mb-4 text-xl font-bold text-blue-950">Tambah {{ document_label }}</h1>
+<div class="create-page">
+    <header class="create-heading">
+        <div class="create-eyebrow">Arsip dan disposisi</div>
+        <h1>Tambah {{ document_label }}</h1>
+        <p>{% if form.signature_destination %}Isi informasi surat, unggah dokumen, dan pilih penandatangan jika diperlukan.{% else %}Isi informasi surat dan unggah dokumen untuk memulai disposisi.{% endif %}</p>
+    </header>
+
     <form id="createDisposisiForm" method="post" enctype="multipart/form-data" novalidate>
         {% csrf_token %}
         <input type="hidden" name="document_type" value="{{ document_type }}">
+        <input type="hidden" name="nomor_agenda" id="nomor_agenda_input">
+
         <div id="formReminder"
              class="mb-4 hidden rounded border border-red-300 bg-red-50 px-4 py-3 text-sm text-red-800"
              role="alert" tabindex="-1"></div>
@@ -25,118 +75,140 @@
             </ul>
         </div>
         {% endif %}
-        <div class="space-y-2">
-            <div class="flex items-center justify-between">
-               <div class="flex">
-                   <p class="text-md font-semibold w-60 my-1">Tanggal Surat Diterima</p>
-                   <input type="date" name="tanggal_surat_diterima" id="date_tsd"
-                            value="{{ form.tanggal_surat_diterima.value|default_if_none:'' }}" style="color-scheme: light;"
-                            class="border border-black rounded-sm shadow-sm pl-1" required>
-               </div>
-            </div>
 
-            <input type="hidden" name="nomor_agenda" id="nomor_agenda_input">
-
-            <div class="flex items-center">
-                <p class="text-md font-semibold w-60 my-1">Tanggal Surat</p>
-                <input type="date" name="tanggal_surat" id="date_ts" style="color-scheme: light;"
-                            value="{{ form.tanggal_surat.value|default_if_none:'' }}"
-                            class="border border-black rounded-sm shadow-sm pl-1"
-                            required>
-            </div>
-
-            <div class="flex items-center">
-                <p class="text-md font-semibold w-60 my-1">Nomor Surat</p>
-                <input name="nomor_surat" value="{{ form.nomor_surat.value|default_if_none:'' }}" required autocomplete="off"
-                        class="border p-1 h-6 text-xs bg-white flex-grow" type="text">
-            </div>
-
-            <div class="flex items-center">
-                <p class="text-md font-semibold w-60 my-1">Pengirim</p>
-                <input name="pengirim" value="{{ form.pengirim.value|default_if_none:'' }}" required autocomplete="off"
-                        class="border p-1 h-6 text-xs bg-white flex-grow" type="text">
-            </div>
-
-            <div class="flex items-center">
-                <p class="text-md font-semibold w-60 my-1">Lampiran</p>
-                <input name="lampiran" value="{{ form.lampiran.value|default_if_none:'' }}" required autocomplete="off"
-                        class="border p-1 h-6 text-xs bg-white flex-grow" type="text">
-            </div>
-
-            <div class="flex items-center">
-                <p class="text-md font-semibold w-60 my-1">Tujuan</p>
-                <select name="tujuan" required
-                        class="border rounded-sm w-36 p-1 text-xs bg-white">
-                    <option value="DIRUT" {% if form.tujuan.value == 'DIRUT' or not form.is_bound %}selected{% endif %}>Direktur Utama</option>
-                    <option value="DIR" {% if form.tujuan.value == 'DIR' %}selected{% endif %}>Direktur</option>
-                    <option value="DIREKSI" {% if form.tujuan.value == 'DIREKSI' %}selected{% endif %}>Direksi</option>
-                </select>
-            </div>
-
-            <div class="flex items-center">
-                <p class="text-md font-semibold w-60 my-1">Tembusan</p>
-                <input name="tembusan" value="{{ form.tembusan.value|default_if_none:'' }}" required autocomplete="off"
-                        class="border p-1 h-6 text-xs bg-white flex-grow" type="text">
-            </div>
-
-            <div class="flex items-center">
-                <p class="text-md font-semibold w-60 my-1">Perihal</p>
-                <textarea name="perihal" required autocomplete="off"
-                    class="border p-1 h-20 text-xs bg-white flex-grow resize-none"
-                >{{ form.perihal.value|default_if_none:'' }}</textarea>
-            </div>
-
-            <div class="flex items-center">
-                <p class="text-md font-semibold w-60 my-1">Dokumen {{ document_label }}</p>
-
-                <div class="flex items-center gap-2 flex-grow">
-                    <input
-                        type="file"
-                        name="dokumen_surat_masuk"
-                        id="dokumenInput"
-                        accept=".pdf,.jpg,.jpeg,.png"
-                        required
-                        class="hidden"
-                    >
-
-                    <button
-                        type="button"
-                        id="btnFile"
-                        class="bg-gray-200 border border-gray-400 px-3 py-1 text-xs rounded hover:bg-gray-300"
-                    >
-                        Pilih File
-                    </button>
-
-                    <button
-                        type="button"
-                        id="btnPreview"
-                        class="bg-gray-200 border border-gray-400 px-3 py-1 text-xs rounded hover:bg-gray-300 hidden"
-                    >
-                        Preview
-                    </button>
-
-                    <span
-                        id="fileName"
-                        class="text-xs text-gray-600 truncate max-w-xs"
-                    >
-                        Belum ada file
-                    </span>
+        <section class="create-card" aria-labelledby="create-dates-title">
+            <div class="create-card-heading">
+                <span class="create-step">1</span>
+                <div>
+                    <h2 id="create-dates-title">Tanggal dan identitas surat</h2>
+                    <p>Catat tanggal serta nomor yang tertera pada dokumen.</p>
                 </div>
             </div>
-        </div>
+            <div class="create-grid">
+                {% if document_type != 'surat_keluar' and document_type != 'surat_tugas_kuasa' %}<div class="create-field">
+                    <label for="date_tsd">Tanggal Surat Diterima <span class="required">*</span></label>
+                    <input type="date" name="tanggal_surat_diterima" id="date_tsd"
+                           value="{{ form.tanggal_surat_diterima.value|default_if_none:'' }}" required>
+                </div>{% endif %}
+                <div class="create-field">
+                    <label for="date_ts">Tanggal Surat <span class="required">*</span></label>
+                    <input type="date" name="tanggal_surat" id="date_ts"
+                           value="{{ form.tanggal_surat.value|default_if_none:'' }}" required>
+                </div>
+                {% if document_type == 'surat_keluar' or document_type == 'surat_tugas_kuasa' %}
+                <p class="create-field create-field-wide text-sm text-slate-600">Nomor Surat dibuat otomatis dari tanggal surat: 1, 2, 3, 3.1 untuk surat berikutnya pada tanggal yang sama.</p>
+                {% elif document_type != 'nota_dinas' %}
+                <div class="create-field{% if document_type != 'surat_masuk' %} create-field-wide{% endif %}">
+                    <label for="nomor_surat">Nomor Surat <span class="required">*</span></label>
+                    <input type="text" name="nomor_surat" id="nomor_surat"
+                           value="{{ form.nomor_surat.value|default_if_none:'' }}" autocomplete="off" required>
+                </div>
+                {% endif %}
+                {% if document_type == 'surat_masuk' or document_type == 'nota_dinas' or document_type == 'surat_keluar' %}
+                <div class="create-field">
+                    <label for="klasifikasi">Klasifikasi</label>
+                    <select name="klasifikasi" id="klasifikasi">
+                        <option value="">Pilih klasifikasi</option>
+                        {% for value, label in form.fields.klasifikasi.choices %}{% if value %}<option value="{{ value }}" {% if form.klasifikasi.value == value %}selected{% endif %}>{{ label }}</option>{% endif %}{% endfor %}
+                    </select>
+                </div>
+                {% endif %}
+            </div>
+        </section>
 
-        <br/>
-        <div class="fixed bottom-0 left-0 md:left-25 right-0 flex justify-between px-4 py-2 shadow-lg">
-            <a href="{{ document_list_url }}"
-               class="bg-blue-950 text-white font-semibold rounded w-30 h-10 text-md
-                      hover:bg-blue-900 flex items-center justify-center">
-                Kembali
-            </a>
+        <section class="create-card" aria-labelledby="create-details-title">
+            <div class="create-card-heading">
+                <span class="create-step">2</span>
+                <div>
+                    <h2 id="create-details-title">Rincian surat</h2>
+                    <p>Lengkapi rincian surat.</p>
+                </div>
+            </div>
+            <div class="create-grid">
+                <div class="create-field">
+                    <label for="pengirim">{% if document_type == 'surat_keluar' %}Kepada Yth.{% elif document_type == 'surat_tugas_kuasa' %}Dari{% else %}Pengirim{% endif %} <span class="required">*</span></label>
+                    <input type="text" name="pengirim" id="pengirim"
+                           value="{{ form.pengirim.value|default_if_none:'' }}" autocomplete="off" required>
+                </div>
+                {% if document_type == 'surat_tugas_kuasa' %}
+                <div class="create-field">
+                    <label for="kepada">Kepada <span class="required">*</span></label>
+                    <input type="text" name="kepada" id="kepada" value="{{ form.kepada.value|default_if_none:'' }}" required>
+                </div>
+                <div class="create-field">
+                    <label for="jenis_surat">Jenis Surat <span class="required">*</span></label>
+                    <select name="jenis_surat" id="jenis_surat" required>
+                        <option value="">Pilih jenis surat</option>
+                        {% for value, label in form.fields.jenis_surat.choices %}{% if value %}<option value="{{ value }}" {% if form.jenis_surat.value == value %}selected{% endif %}>{{ label }}</option>{% endif %}{% endfor %}
+                    </select>
+                </div>
+                {% endif %}
+                {% if document_type != 'surat_tugas_kuasa' %}<div class="create-field">
+                    <label for="lampiran">Lampiran <span class="required">*</span></label>
+                    <input type="text" name="lampiran" id="lampiran"
+                           value="{{ form.lampiran.value|default_if_none:'' }}" autocomplete="off" required>
+                </div>{% endif %}
+                {% if document_type != 'surat_keluar' and document_type != 'surat_tugas_kuasa' %}<div class="create-field">
+                    <label for="tujuan">Tujuan <span class="required">*</span></label>
+                    <select name="tujuan" id="tujuan" required>
+                        <option value="DIRUT" {% if form.tujuan.value == 'DIRUT' or not form.is_bound %}selected{% endif %}>Direktur Utama</option>
+                        <option value="DIR" {% if form.tujuan.value == 'DIR' %}selected{% endif %}>Direktur</option>
+                        <option value="DIREKSI" {% if form.tujuan.value == 'DIREKSI' %}selected{% endif %}>Direksi</option>
+                    </select>
+                </div>{% endif %}
+                {% if document_type != 'surat_tugas_kuasa' %}<div class="create-field">
+                    <label for="tembusan">Tembusan <span class="required">*</span></label>
+                    <input type="text" name="tembusan" id="tembusan"
+                           value="{{ form.tembusan.value|default_if_none:'' }}" autocomplete="off" required>
+                </div>{% endif %}
+                <div class="create-field create-field-wide">
+                    <label for="perihal">Perihal <span class="required">*</span></label>
+                    <textarea name="perihal" id="perihal" autocomplete="off" required
+                              placeholder="Tuliskan perihal surat">{{ form.perihal.value|default_if_none:'' }}</textarea>
+                </div>
+                {% if form.petunjuk_no_surat_lain %}
+                <div class="create-field create-field-wide">
+                    <label for="petunjuk_no_surat_lain">{{ form.petunjuk_no_surat_lain.label }}</label>
+                    <textarea name="petunjuk_no_surat_lain" id="petunjuk_no_surat_lain">{{ form.petunjuk_no_surat_lain.value|default_if_none:'' }}</textarea>
+                </div>
+                <div class="create-field create-field-wide">
+                    <label for="keterangan">{{ form.keterangan.label }}</label>
+                    <textarea name="keterangan" id="keterangan">{{ form.keterangan.value|default_if_none:'' }}</textarea>
+                </div>
+                {% endif %}
+            </div>
+        </section>
 
-            <button type="submit"
-                    class="bg-blue-950 text-white font-semibold rounded w-30 h-10 text-md hover:bg-blue-900">
-                Buat
-            </button>
+        <section class="create-card" aria-labelledby="create-document-title">
+            <div class="create-card-heading">
+                <span class="create-step">3</span>
+                <div>
+                    <h2 id="create-document-title">Dokumen {{ document_label }}</h2>
+                    <p>{% if document_type == 'surat_masuk' or document_type == 'surat_keluar' %}Dokumen dapat diunggah sekarang atau selama proses berlangsung.{% else %}Unggah berkas yang akan disimpan bersama data surat.{% endif %}</p>
+                </div>
+            </div>
+            <div class="create-upload">
+                <div class="create-upload-title">{% if document_type == 'surat_tugas_kuasa' %}Upload Surat{% else %}Pilih dokumen{% endif %} {% if document_type != 'surat_masuk' and document_type != 'surat_keluar' %}<span style="color:#dc2626">*</span>{% else %}<span class="text-slate-500">(opsional)</span>{% endif %}</div>
+                <p class="create-upload-note">PDF, JPG, JPEG, atau PNG. Maksimal 10 MB.</p>
+                <input type="file" name="dokumen_surat_masuk" id="dokumenInput"
+                       accept=".pdf,.jpg,.jpeg,.png" {% if document_type != 'surat_masuk' and document_type != 'surat_keluar' %}required{% endif %} class="create-file-input">
+                <div class="create-upload-actions">
+                    <button type="button" id="btnFile" class="create-file-button">Pilih File</button>
+                    <button type="button" id="btnPreview" class="create-preview-button hidden">Preview</button>
+                    <span id="fileName" class="create-file-name" role="status">Belum ada file</span>
+                </div>
+            </div>
+            {% if form.signature_destination %}
+            <div class="create-field mt-4">
+                <label for="{{ form.signature_destination.id_for_label }}">Siapa yang perlu menandatangani surat?</label>
+                {{ form.signature_destination }}
+            </div>
+            {% endif %}
+        </section>
+
+        <div class="create-actions">
+            <a href="{{ document_list_url }}" class="create-back">Kembali</a>
+            <button type="submit" class="create-submit">Simpan {{ document_label }}</button>
         </div>
     </form>
 </div>
@@ -190,13 +262,14 @@
     });
 
     const requiredFields = [
-        ['tanggal_surat_diterima', 'Tanggal surat diterima'],
+        {% if document_type != 'surat_keluar' and document_type != 'surat_tugas_kuasa' %}['tanggal_surat_diterima', 'Tanggal surat diterima'],{% endif %}
         ['tanggal_surat', 'Tanggal surat'],
-        ['nomor_surat', 'Nomor surat'],
-        ['pengirim', 'Pengirim'],
-        ['lampiran', 'Lampiran'],
-        ['tujuan', 'Tujuan'],
-        ['tembusan', 'Tembusan'],
+        {% if document_type != 'nota_dinas' and document_type != 'surat_keluar' and document_type != 'surat_tugas_kuasa' %}['nomor_surat', 'Nomor surat'],{% endif %}
+        ['pengirim', '{% if document_type == 'surat_keluar' %}Kepada Yth.{% elif document_type == 'surat_tugas_kuasa' %}Dari{% else %}Pengirim{% endif %}'],
+        {% if document_type == 'surat_tugas_kuasa' %}['kepada', 'Kepada'], ['jenis_surat', 'Jenis Surat'],{% endif %}
+        {% if document_type != 'surat_tugas_kuasa' %}['lampiran', 'Lampiran'],{% endif %}
+        {% if document_type != 'surat_keluar' and document_type != 'surat_tugas_kuasa' %}['tujuan', 'Tujuan'],{% endif %}
+        {% if document_type != 'surat_tugas_kuasa' %}['tembusan', 'Tembusan'],{% endif %}
         ['perihal', 'Perihal'],
     ];
 
@@ -221,12 +294,12 @@
             }
         });
 
-        if (!fileInput.files.length) {
+        {% if document_type != 'surat_masuk' and document_type != 'surat_keluar' %}if (!fileInput.files.length) {
             missingLabels.push('Dokumen {{ document_label|lower|escapejs }}');
             firstMissingField ||= btnFile;
             btnFile.dataset.createInvalid = 'true';
             btnFile.classList.add('border-red-600', 'ring-1', 'ring-red-600');
-        }
+        }{% endif %}
 
         if (missingLabels.length) {
             event.preventDefault();

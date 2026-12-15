@@ -48,7 +48,9 @@ def normalize_signature_layout(value):
         attrs = match.group('attrs')
         body = match.group('body')
         if ('data-signature-layout="positioned"' in attrs
-                or 'data-signature-layout="edge"' in attrs):
+                or 'data-signature-layout="edge"' in attrs
+                or 'data-signature-layout="below-date"' in attrs
+                or 'data-signature-layout="above-date"' in attrs):
             return match.group(0)
         if 'data-signature-layout="inline"' in attrs:
             values = {}
@@ -153,3 +155,26 @@ def normalize_signature_layout(value):
         return f'<svg {attrs}{inline_attrs}>{rebuilt_body}</svg>'
 
     return mark_safe(_SIGNATURE_RE.sub(normalize_svg, str(value)))
+
+
+@register.filter
+def signature_text(value):
+    """Keep the disposition text while moving date signatures into the right column."""
+    return mark_safe(_SIGNATURE_RE.sub(
+        lambda match: '' if _is_date_signature(match.group('attrs')) else match.group(0),
+        str(normalize_signature_layout(value)),
+    ))
+
+
+@register.filter
+def signature_above_date(value):
+    """Return signatures drawn in the date column, including existing ones."""
+    return mark_safe(''.join(
+        match.group(0) for match in _SIGNATURE_RE.finditer(str(value or ''))
+        if _is_date_signature(match.group('attrs'))
+    ))
+
+
+def _is_date_signature(attrs):
+    return ('data-signature-layout="above-date"' in attrs
+            or 'data-signature-layout="below-date"' in attrs)

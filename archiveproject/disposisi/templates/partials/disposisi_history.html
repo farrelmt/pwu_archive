@@ -1,44 +1,30 @@
-<div id="historyDisposisi" class="fixed inset-0 bg-black/50 z-[60] pt-16 select-none h-full
-    flex items-start justify-end hidden">
-    <div class="flex items-center justify-between h-full -mr-0 z-40">
-        <button id="closeHistory"
-                type="button"
-                class="flex items-center justify-center font-semibold w-6 h-14 text-gray-400 cursor-pointer
-                rounded-l-md bg-white hover:text-black ">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24"
-                 stroke-width="1.5" stroke="currentColor" class="size-6 pl-1.5">
-              <path stroke-linecap="round" stroke-linejoin="round" d="m8.25 4.5 7.5 7.5-7.5 7.5" />
-            </svg>
-        </button>
-    </div>
-
-    <div class="bg-white shadow-md w-[80vw] sm:w-[60vw] md:w-[50vw] lg:w-[30vw] p-6 pl-8 overflow-y-auto h-[calc(100vh-64px)] ">
-        <h2 class="text-2xl font-bold text-black">History</h2>
-
-        <div class="text-sm mt-4 space-y-4">
+<dialog id="historyDisposisi" class="letter-history" aria-labelledby="historyTitle">
+    <div class="letter-history-inner">
+        <header>
+            <h2 id="historyTitle">History</h2>
+            <form method="dialog">
+                <button id="closeHistory" type="submit" autofocus>Tutup</button>
+            </form>
+        </header>
+        <div class="letter-history-body">
             {% for date, logs in grouped_logs.items %}
-                <div>
-                    <p class="font-semibold text-gray-700">{{ date }}</p>
-
-                    <div class="mt-1 space-y-1">
-                        {% for log in logs %}
-                            <div class="flex gap-2">
-                                <span class="w-12 text-gray-500">{{ log.time }}</span>
-                                <span>
-                                    <span class="font-semibold">{{ log.user }}<span>
-                                    <br>
-                                    <span class="font-normal">Disposisi {{ disposisi.nomor_agenda }} {{ log.action }}
-                                        {% if log.desc %}
-                                            - {{ log.desc }}
-                                        {% endif %} </span>
-                                </span>
-                            </div>
-                        {% endfor %}
-                    </div>
-                </div>
+            <section>
+                <h3>{{ date }}</h3>
+                <ol>
+                    {% for log in logs %}
+                    <li>
+                        <time>{{ log.time }}</time>
+                        <div>
+                            <p><strong>{{ log.action }}</strong> · {{ log.user }}</p>
+                            {% if log.desc %}<p>{{ log.desc }}</p>{% endif %}
+                        </div>
+                    </li>
+                    {% endfor %}
+                </ol>
+            </section>
             {% empty %}
-                <p class="text-gray-500">No history available</p>
+            <p>Belum ada riwayat.</p>
             {% endfor %}
         </div>
     </div>
-</div>
+</dialog>

@@ -765,6 +765,13 @@ class DivisionUserListTests(TestCase):
             403,
         )
 
+    def test_old_nota_dinas_address_redirects_to_current_page(self):
+        self.client.force_login(self.secretary)
+        for old_address in ('/notadinas', '/notadinas/'):
+            with self.subTest(old_address=old_address):
+                response = self.client.get(old_address)
+                self.assertRedirects(response, reverse('homepage:notadinas'))
+
     def test_non_secretary_cannot_open_archive_modules(self):
         viewer = get_user_model().objects.create_user(
             username="archive-viewer",

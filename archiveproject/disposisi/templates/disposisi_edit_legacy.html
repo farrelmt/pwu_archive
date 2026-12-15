@@ -1,0 +1,46 @@
+{% extends 'home_base.html' %}
+{% block title %}Edit Data Arsip - {{ disposisi.document_label }}{% endblock %}
+{% block content %}
+<div class="mx-auto w-full max-w-4xl px-4 py-6 sm:px-6">
+    <div class="mb-5">
+        <p class="text-sm font-semibold text-blue-700">{{ disposisi.document_label }}</p>
+        <h1 class="mt-1 text-2xl font-bold text-blue-950">Edit data arsip</h1>
+        <p class="mt-1 text-sm text-slate-600">Kolom yang kosong di Excel boleh dibiarkan kosong. Perubahan ini tidak memulai alur disposisi baru.</p>
+    </div>
+
+    <form method="post" enctype="multipart/form-data" class="legacy-edit-form rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-7">
+        {% csrf_token %}
+        {% if form.non_field_errors %}<div role="alert" class="mb-4 rounded-lg bg-red-50 p-3 text-sm text-red-700">{{ form.non_field_errors|striptags }}</div>{% endif %}
+        <div class="grid gap-5 sm:grid-cols-2">
+            {% for field in form %}
+            <div class="{% if field.name == 'perihal' or field.name == 'petunjuk_no_surat_lain' or field.name == 'keterangan' or field.name == 'tujuan_disposisi' or field.name == 'disposisi_text' or field.name == 'dokumen_surat_masuk' %}sm:col-span-2{% endif %}">
+                <label for="{{ field.id_for_label }}" class="mb-1 block text-sm font-semibold text-slate-800">{{ field.label }}</label>
+                {{ field }}
+                {% if field.errors %}<p class="mt-1 text-xs text-red-700">{{ field.errors|striptags }}</p>{% endif %}
+                {% if field.name == 'dokumen_surat_masuk' %}
+                    {% if disposisi.dokumen_surat_masuk %}<p class="mt-1 text-xs text-slate-600">File saat ini: {{ disposisi.name_dokumen_surat_masuk }}</p>{% endif %}
+                    {% if disposisi.source_document_url %}<p class="mt-1 text-xs text-slate-600">Link dokumen Excel tetap tersedia sampai diubah pada kolom Link Dokumen.</p>{% endif %}
+                {% endif %}
+            </div>
+            {% endfor %}
+        </div>
+        <div class="mt-7 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200 pt-5">
+            <a href="{% url 'disposisi:detaildisposisi' disposisi.pk %}"
+               class="inline-flex h-10 items-center rounded-lg border border-slate-300 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">Kembali</a>
+            <div class="flex gap-3">
+                <button type="submit" formaction="{% url 'disposisi:hapusdisposisi' disposisi.pk %}" formmethod="post" formnovalidate
+                        data-confirm="Hapus dokumen arsip ini?"
+                        class="h-10 rounded-lg border border-red-300 px-4 text-sm font-semibold text-red-700 hover:bg-red-50">Hapus</button>
+                <button type="submit" class="h-10 rounded-lg bg-blue-950 px-5 text-sm font-semibold text-white hover:bg-blue-900">Simpan</button>
+            </div>
+        </div>
+    </form>
+</div>
+<style nonce="{{ request.csp_nonce }}">
+    .legacy-edit-form input:not([type="file"]),
+    .legacy-edit-form select,
+    .legacy-edit-form textarea { width: 100%; border: 1px solid #cbd5e1; border-radius: 8px; background: white; padding: 9px 11px; color: #0f172a; }
+    .legacy-edit-form input[type="file"] { width: 100%; font-size: 14px; }
+    .legacy-edit-form textarea { min-height: 95px; resize: vertical; }
+</style>
+{% endblock %}

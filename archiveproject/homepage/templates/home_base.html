@@ -14,16 +14,18 @@
 
 <body class="min-h-screen bg-slate-100 text-slate-900 antialiased">
     <header class="fixed inset-x-0 top-0 z-40 flex h-16 items-center border-b border-blue-800 bg-blue-950 px-4 text-white shadow-lg shadow-blue-950/10 sm:px-6">
-        <button id="menuBtn"
-                type="button"
-                class="mr-3 inline-flex h-10 w-10 items-center justify-center rounded-xl text-blue-100 transition hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-white/60 lg:hidden"
-                aria-controls="sidebar"
-                aria-expanded="false"
-                aria-label="Buka menu">
-            <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="h-6 w-6">
-                <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
-            </svg>
-        </button>
+        <div id="archiveSidebarToggleSlot">
+            <button id="menuBtn"
+                    type="button"
+                    class="inline-flex h-10 w-10 items-center justify-center rounded-xl text-blue-100 transition hover:bg-white/10 focus:outline-none focus:ring-2 focus:ring-white/60 lg:hidden"
+                    aria-controls="sidebar"
+                    aria-expanded="false"
+                    aria-label="Buka menu">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="2" stroke="currentColor" class="h-6 w-6">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M4 6h16M4 12h16M4 18h16"/>
+                </svg>
+            </button>
+        </div>
 
         <a href="{% url 'homepage:dashboard' %}"
            class="min-w-0 truncate text-xl font-extrabold tracking-wide text-white sm:text-2xl">
@@ -85,6 +87,11 @@
                class="app-nav-link {% if document_type == 'surat_keluar' or disposisi.document_type == 'surat_keluar' or 'surat-keluar' in request.path %}app-nav-link-active{% endif %}">
                 <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M15 8.25 18.75 12 15 15.75M18 12H8.25M21 19.5V4.5A2.25 2.25 0 0 0 18.75 2.25H5.25A2.25 2.25 0 0 0 3 4.5v15a2.25 2.25 0 0 0 2.25 2.25h13.5A2.25 2.25 0 0 0 21 19.5Z"/></svg>
                 <span>Surat Keluar</span>
+            </a>
+            <a href="{% url 'homepage:surattugaskuasa' %}"
+               class="app-nav-link {% if document_type == 'surat_tugas_kuasa' or disposisi.document_type == 'surat_tugas_kuasa' or 'surat-tugas-kuasa' in request.path %}app-nav-link-active{% endif %}">
+                <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.8" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" d="M6 3h9l4 4v14H6V3Zm9 0v5h4M9 12h7M9 16h7"/></svg>
+                <span>Surat Tugas/Kuasa</span>
             </a>
             {% endif %}
 
@@ -193,7 +200,7 @@
 
         document.addEventListener("keydown", (event) => {
             const row = event.target.closest(".js-navigate-row[data-href]");
-            if (row && (event.key === "Enter" || event.key === " ")) {
+            if (row === event.target && (event.key === "Enter" || event.key === " ")) {
                 event.preventDefault();
                 window.location.assign(row.dataset.href);
             }
@@ -205,5 +212,6 @@
     </script>
 
     {% block extra_js %}{% endblock %}
+    {% include "includes/system_sidebar.html" %}
 </body>
 </html>

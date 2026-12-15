@@ -67,42 +67,66 @@
                    class="hidden h-10 items-center justify-center rounded-lg bg-blue-950 px-5 text-sm font-semibold text-white shadow-sm transition hover:bg-blue-800 sm:flex">
                     Tambah {{ document_label }}
                 </a>
+                {% if excel_import_total %}
+                <button type="button" id="openDeleteExcelModal"
+                        class="inline-flex h-10 items-center justify-center rounded-lg border border-red-300 bg-white px-4 text-sm font-semibold text-red-700 shadow-sm hover:bg-red-50">
+                    Hapus Data Excel
+                </button>
+                {% endif %}
                 {% endif %}
             </div>
 
         </div>
 
         <div class="mt-5 w-full overflow-hidden rounded-2xl border border-gray-200 bg-white p-4 shadow-sm">
-            <div class="flex mb-2">
-                <p class="flex text-md font-medium mx-1 mt-1">Tampilkan</p>
-                <select id="selectDisNum" class="ml-2 flex h-9 w-20 rounded-lg border bg-white px-2 text-sm">
-                    <option value="20"
-                            {% if page_limit == "20" %} selected {% endif %}>20</option>
-                    <option value="50"
-                            {% if page_limit == "50" %} selected {% endif %}>50</option>
-                    <option value="100"
-                            {% if page_limit == "100" %} selected {% endif %}>100</option>
-                </select>
+            <div class="mb-2 flex items-center justify-between gap-3">
+                <div class="flex items-center">
+                    <p class="flex text-md font-medium mx-1 mt-1">Tampilkan</p>
+                    <select id="selectDisNum" class="ml-2 flex h-9 w-20 rounded-lg border bg-white px-2 text-sm">
+                        <option value="20"
+                                {% if page_limit == "20" %} selected {% endif %}>20</option>
+                        <option value="50"
+                                {% if page_limit == "50" %} selected {% endif %}>50</option>
+                        <option value="100"
+                                {% if page_limit == "100" %} selected {% endif %}>100</option>
+                    </select>
+                </div>
+                <div class="flex items-center gap-2" role="group" aria-label="Geser tabel">
+                    <span class="hidden text-sm font-medium text-slate-600 sm:inline">Geser tabel</span>
+                    <button type="button" id="scrollTableLeft" aria-label="Geser tabel ke kiri" title="Geser ke kiri"
+                            class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 bg-white text-blue-950 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-40">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" class="h-5 w-5"><path stroke-linecap="round" stroke-linejoin="round" d="m15 18-6-6 6-6"/></svg>
+                    </button>
+                    <button type="button" id="scrollTableRight" aria-label="Geser tabel ke kanan" title="Geser ke kanan"
+                            class="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-slate-300 bg-white text-blue-950 hover:bg-blue-50 disabled:cursor-not-allowed disabled:opacity-40">
+                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true" class="h-5 w-5"><path stroke-linecap="round" stroke-linejoin="round" d="m9 18 6-6-6-6"/></svg>
+                    </button>
+                </div>
             </div>
 
-            <div class="overflow-y-auto w-full mt-2 sm:max-h-[700px] md:max-h-[700px] lg:max-h-[700px] xl:max-h-[750px]">
-                <table class="table-fixed border-collapse mt-1 border border-gray-300 text-md text-center w-full">
+            <div id="archiveTableScroll" class="archive-table-scroll overflow-auto w-full mt-2 sm:max-h-[700px] md:max-h-[700px] lg:max-h-[700px] xl:max-h-[750px]" tabindex="0" aria-label="Tabel {{ document_label }}; gunakan tombol panah di atas untuk menggeser">
+                <table class="archive-table table-fixed border-collapse mt-1 border border-gray-300 text-md text-center w-full">
                     <thead class="sticky top-0 z-2 bg-slate-200">
                         <tr>
                             <th class="border px-4 py-2 w-20" id="headNoDis">No</th>
-                            <th class="border px-4 py-2 w-50 hover:bg-gray-500"
+                            <th class="archive-preview-column border px-2 py-2" scope="col">Preview</th>
+                            {% if document_type != 'surat_keluar' and document_type != 'surat_tugas_kuasa' %}<th class="border px-4 py-2 w-50 hover:bg-gray-500"
                                 data-sort="tsd" id="sortTsd">Tanggal Surat Diterima</th>
+                            {% endif %}
                             <th class="border px-4 py-2 w-50 hover:bg-gray-500"
-                                data-sort="tsd" id="sortNoAgd">Nomor Agenda</th>
+                                data-sort="na" id="sortNoAgd">Nomor Agenda</th>
                             <th class="border px-4 py-2 w-50 hover:bg-gray-500"
-                                data-sort="ts" id="sortTs">Tanggal Surat</th></th>
-                            <th class="border px-4 py-2 w-70">Nomor Surat</th>
-                            <th class="border px-4 py-2 w-70">Pengirim</th>
-                            <th class="border px-4 py-2 w-50">Lampiran</th>
-                            <th class="border px-4 py-2 w-50">Tujuan</th>
-                            <th class="border px-4 py-2 w-50">Tembusan</th>
+                                data-sort="ts" id="sortTs">Tanggal Surat</th>
+                            {% if document_type != 'nota_dinas' %}<th class="border px-4 py-2 w-70">{% if document_type == 'surat_tugas_kuasa' %}No Surat{% else %}Nomor Surat{% endif %}</th>{% endif %}
+                            {% if document_type == 'surat_keluar' %}<th class="border px-4 py-2 w-40">Klasifikasi</th>{% endif %}
+                            <th class="border px-4 py-2 w-70">{% if document_type == 'surat_keluar' %}Kepada Yth.{% elif document_type == 'surat_tugas_kuasa' %}Dari{% else %}Pengirim{% endif %}</th>
+                            {% if document_type == 'surat_tugas_kuasa' %}<th class="border px-4 py-2 w-70">Kepada</th><th class="border px-4 py-2 w-60">Jenis Surat</th>{% endif %}
+                            {% if document_type != 'surat_tugas_kuasa' %}<th class="border px-4 py-2 w-50">Lampiran</th>{% endif %}
+                            {% if document_type != 'surat_keluar' and document_type != 'surat_tugas_kuasa' %}<th class="border px-4 py-2 w-50">Tujuan</th>{% endif %}
+                            {% if document_type != 'surat_tugas_kuasa' %}<th class="border px-4 py-2 w-50">Tembusan</th>{% endif %}
                             <th class="border px-4 py-2 w-140">Perihal</th>
-                            <th class="border px-4 py-2 w-50">Status Disposisi</th>
+                            {% if is_letter_archive %}<th class="border px-4 py-2 w-140">Pembuat Surat</th><th class="border px-4 py-2 w-140">Pengirim Surat</th>{% endif %}
+                            <th class="border px-4 py-2 w-50">{% if document_type == 'surat_keluar' or document_type == 'surat_tugas_kuasa' %}Status{% else %}Status Disposisi{% endif %}</th>
                         </tr>
                     </thead>
 
@@ -116,6 +140,59 @@
             {% include "partials/disposisi_pagination.html" %}
         </div>
     </div>
+
+    <dialog id="archivePreview" class="archive-preview" aria-labelledby="archivePreviewTitle">
+        <div class="archive-preview-header">
+            <div>
+                <h2 id="archivePreviewTitle" class="text-lg font-bold text-blue-950">Preview {{ document_label }}</h2>
+                <p id="archivePreviewSubject" class="mt-1 text-sm text-slate-600"></p>
+            </div>
+            <form method="dialog">
+                <button type="submit" autofocus class="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100">Tutup</button>
+            </form>
+        </div>
+        <div class="archive-preview-links">
+            <a id="archivePreviewNewTab" target="_blank" rel="noopener noreferrer">Buka preview di tab baru</a>
+            <a data-preview-link="source" target="_blank" rel="noopener noreferrer" hidden>Buka dokumen asli</a>
+            {% if not is_letter_archive %}
+            <a data-preview-link="cover" target="_blank" rel="noopener noreferrer" hidden>Buka baju surat asli</a>
+            <a data-preview-link="upload" target="_blank" rel="noopener noreferrer" hidden>Buka lembar disposisi unggahan</a>
+            {% endif %}
+        </div>
+        <iframe id="archivePreviewFrame" title="Isi {{ document_label }}"></iframe>
+    </dialog>
+
+    {% if request.user|can_edit_disposisi and excel_import_total %}
+    <div id="deleteExcelModal" class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/65 p-4"
+         role="dialog" aria-modal="true" aria-labelledby="deleteExcelTitle">
+        <form method="post" action="{% url 'disposisi:delete_excel_imports' %}"
+              class="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl">
+            {% csrf_token %}
+            <input type="hidden" name="document_type" value="{{ document_type }}">
+            <h2 id="deleteExcelTitle" class="text-lg font-bold text-red-800">Hapus data impor Excel</h2>
+            <p class="mt-2 text-sm text-slate-700">Pilih data yang akan dihapus. Data yang dibuat langsung di aplikasi tetap tersimpan.</p>
+            <fieldset class="mt-4 space-y-3">
+                <legend class="text-sm font-semibold text-slate-900">Cakupan</legend>
+                <label class="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 p-3 text-sm">
+                    <input type="radio" name="scope" value="current" class="mt-1" {% if excel_import_count %}checked{% else %}disabled{% endif %}>
+                    <span>{{ document_label }} <strong>({{ excel_import_count }} data)</strong></span>
+                </label>
+                <label class="flex cursor-pointer items-start gap-3 rounded-lg border border-slate-200 p-3 text-sm">
+                    <input type="radio" name="scope" value="all" class="mt-1" {% if not excel_import_count %}checked{% endif %}>
+                    <span>Semua tabel impor Excel <strong>({{ excel_import_total }} data)</strong></span>
+                </label>
+            </fieldset>
+            <label for="deleteExcelConfirmation" class="mt-5 block text-sm font-semibold text-slate-900">Ketik HAPUS untuk mengonfirmasi</label>
+            <input id="deleteExcelConfirmation" name="confirmation" type="text" required pattern="HAPUS" autocomplete="off"
+                   class="mt-2 h-10 w-full rounded-lg border border-slate-300 px-3 text-sm" aria-describedby="deleteExcelHelp">
+            <p id="deleteExcelHelp" class="mt-1 text-xs text-slate-600">Tindakan ini menghapus data impor Excel dari arsip.</p>
+            <div class="mt-6 flex justify-end gap-3">
+                <button type="button" id="closeDeleteExcelModal" class="h-10 rounded-lg border border-slate-300 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50">Batal</button>
+                <button type="submit" class="h-10 rounded-lg bg-red-700 px-4 text-sm font-semibold text-white hover:bg-red-800">Hapus Data</button>
+            </div>
+        </form>
+    </div>
+    {% endif %}
 
     <div id="refreshAgendaModal"
          class="fixed inset-0 z-50 hidden items-center justify-center bg-slate-950/65 px-4"
@@ -146,6 +223,44 @@
     </div>
 
     <style nonce="{{ request.csp_nonce }}">
+        .archive-table { min-width: 1600px; }
+        .archive-table tr[data-pending-action="secretary"] { background-color: #fef3c7; }
+        .archive-table tr[data-pending-action="director"] { background-color: #dbeafe; }
+        .archive-table tr[data-pending-action="recipient"] { background-color: #ede9fe; }
+        .archive-table tr[data-pending-action="secretary"]:is(:hover, :focus-visible) { background-color: #fde68a; }
+        .archive-table tr[data-pending-action="director"]:is(:hover, :focus-visible) { background-color: #bfdbfe; }
+        .archive-table tr[data-pending-action="recipient"]:is(:hover, :focus-visible) { background-color: #ddd6fe; }
+        .archive-table-scroll { scrollbar-width: none; -ms-overflow-style: none; }
+        .archive-table-scroll::-webkit-scrollbar { display: none; }
+        .archive-preview-column { width: 8rem; }
+        .archive-preview {
+            position: fixed;
+            inset: 0;
+            margin: auto;
+            width: min(72rem, calc(100% - 1rem));
+            height: 90dvh;
+            max-height: calc(100% - 1rem);
+            padding: 0;
+            border: 1px solid #cbd5e1;
+            border-radius: 1rem;
+            background: #fff;
+            box-shadow: 0 25px 60px #0f172a40;
+        }
+        .archive-preview[open] { display: flex; flex-direction: column; }
+        .archive-preview::backdrop { background: #0f172ab3; }
+        body:has(.archive-preview[open]) { overflow: hidden; }
+        .archive-preview-header { display: flex; justify-content: space-between; align-items: flex-start; gap: .75rem; padding: .75rem 1rem; }
+        #archivePreviewSubject {
+            display: -webkit-box;
+            -webkit-box-orient: vertical;
+            -webkit-line-clamp: 2;
+            overflow: hidden;
+            overflow-wrap: anywhere;
+        }
+        .archive-preview-links { display: flex; flex-wrap: wrap; gap: .5rem 1rem; padding: 0 1rem .75rem; font-size: .875rem; }
+        .archive-preview-links a { color: #1e40af; text-decoration: underline; }
+        #archivePreviewFrame { flex: 1; width: 100%; min-height: 0; border: 0; border-top: 1px solid #e2e8f0; background: #f1f5f9; }
+
         .agenda-refresh-spinner {
             width: 3rem;
             height: 3rem;
@@ -207,6 +322,26 @@
             const refreshAgendaTitle = document.getElementById('refreshAgendaTitle');
             const refreshAgendaStatus = document.getElementById('refreshAgendaStatus');
             const closeRefreshAgendaModal = document.getElementById('closeRefreshAgendaModal');
+            const deleteExcelModal = document.getElementById('deleteExcelModal');
+            const deleteExcelConfirmation = document.getElementById('deleteExcelConfirmation');
+
+            document.getElementById('openDeleteExcelModal')?.addEventListener('click', () => {
+                deleteExcelModal.classList.remove('hidden');
+                deleteExcelModal.classList.add('flex');
+                deleteExcelConfirmation.focus();
+            });
+            const closeDeleteExcelModal = () => {
+                deleteExcelModal?.classList.add('hidden');
+                deleteExcelModal?.classList.remove('flex');
+                if (deleteExcelConfirmation) deleteExcelConfirmation.value = '';
+            };
+            document.getElementById('closeDeleteExcelModal')?.addEventListener('click', closeDeleteExcelModal);
+            deleteExcelModal?.addEventListener('click', event => {
+                if (event.target === deleteExcelModal) closeDeleteExcelModal();
+            });
+            document.addEventListener('keydown', event => {
+                if (event.key === 'Escape' && deleteExcelModal?.classList.contains('flex')) closeDeleteExcelModal();
+            });
 
             const filterBtn = document.getElementById('filterButton');
             const filterDisposisi = document.getElementById('filterDisposisi');
@@ -225,14 +360,69 @@
             const filterTujuan =document.getElementById('filterTujuan');
             const filterStatus = document.getElementById('filterStatus');
 
-            let currentSort = 'tsd';
-            let currentOrder = 'desc';
+            let currentSort = '{{ selected_sort|escapejs }}';
+            let currentOrder = '{{ selected_order|escapejs }}';
             const sortClickTsd = document.getElementById('sortTsd');
             const sortClickNagd = document.getElementById('sortNoAgd');
             const sortClickTs = document.getElementById('sortTs');
 
             const tableBody = document.getElementById('tableBody');
             const paginationDis = document.getElementById('paginationDis');
+            const tableScroll = document.getElementById('archiveTableScroll');
+            const scrollTableLeft = document.getElementById('scrollTableLeft');
+            const scrollTableRight = document.getElementById('scrollTableRight');
+
+            const preview = document.getElementById('archivePreview');
+            const previewFrame = document.getElementById('archivePreviewFrame');
+            const previewSubject = document.getElementById('archivePreviewSubject');
+            const previewNewTab = document.getElementById('archivePreviewNewTab');
+            const previewLinks = preview.querySelectorAll('[data-preview-link]');
+            tableBody.addEventListener('click', event => {
+                const link = event.target.closest('[data-archive-preview]');
+                if (!link || event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey || !preview.showModal) return;
+                event.preventDefault();
+
+                const previewUrl = new URL(link.href);
+                previewNewTab.href = previewUrl.href;
+                previewSubject.textContent = link.dataset.previewSubject;
+                for (const fileLink of previewLinks) {
+                    const name = fileLink.dataset.previewLink;
+                    const rawUrl = link.getAttribute(`data-preview-${name}`);
+                    let url;
+                    try {
+                        if (rawUrl) url = new URL(rawUrl, window.location.href);
+                    } catch {
+                        // An invalid link from the archive has no destination to show.
+                    }
+                    if (url && ['https:', 'http:'].includes(url.protocol)) {
+                        fileLink.href = url.href;
+                        fileLink.hidden = false;
+                    } else {
+                        fileLink.removeAttribute('href');
+                        fileLink.hidden = true;
+                    }
+                }
+                previewUrl.searchParams.set('embedded', '1');
+                preview.showModal();
+                previewFrame.src = previewUrl.href;
+            });
+            preview.addEventListener('close', () => previewFrame.removeAttribute('src'));
+
+            function updateTableScrollButtons() {
+                const maxScroll = Math.max(0, tableScroll.scrollWidth - tableScroll.clientWidth);
+                scrollTableLeft.disabled = tableScroll.scrollLeft <= 1;
+                scrollTableRight.disabled = tableScroll.scrollLeft >= maxScroll - 1;
+            }
+
+            scrollTableLeft.addEventListener('click', () => {
+                tableScroll.scrollBy({left: -Math.max(320, tableScroll.clientWidth * 0.7), behavior: 'smooth'});
+            });
+            scrollTableRight.addEventListener('click', () => {
+                tableScroll.scrollBy({left: Math.max(320, tableScroll.clientWidth * 0.7), behavior: 'smooth'});
+            });
+            tableScroll.addEventListener('scroll', updateTableScrollButtons, {passive: true});
+            window.addEventListener('resize', updateTableScrollButtons);
+            updateTableScrollButtons();
 
             function currentFilterParams() {
                 return new URLSearchParams({
@@ -262,6 +452,7 @@
                 .then(data => {
                     tableBody.innerHTML = data.table;
                     paginationDis.innerHTML = data.pagination;
+                    updateTableScrollButtons();
                 });
             }
 
@@ -342,7 +533,7 @@
             });
 
             //Sorting
-            sortClickTsd.addEventListener('click', () => {
+            sortClickTsd?.addEventListener('click', () => {
                 const sort = sortClickTsd.dataset.sort;
 
                 if (currentSort === sort) {

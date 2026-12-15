@@ -18,7 +18,7 @@
                         Filter {{ document_label|default:'Surat Masuk' }}
                     </h2>
                     <p class="mt-0.5 text-sm text-slate-500">
-                        Saring dokumen berdasarkan tanggal, tujuan, dan status proses.
+                        {% if document_type == 'surat_keluar' or document_type == 'surat_tugas_kuasa' %}Saring dokumen berdasarkan tanggal surat dan status.{% else %}Saring dokumen berdasarkan tanggal, tujuan, dan status proses.{% endif %}
                     </p>
                 </div>
             </div>
@@ -73,7 +73,7 @@
                     </div>
                 </section>
 
-                <section class="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+                <section class="{% if document_type == 'surat_keluar' or document_type == 'surat_tugas_kuasa' %}hidden {% endif %}rounded-xl border border-slate-200 bg-slate-50/70 p-4">
                     <div class="mb-3">
                         <h3 class="text-sm font-bold text-slate-800">Tanggal Diterima</h3>
                         <p class="mt-0.5 text-xs text-slate-500">Tanggal surat diterima perusahaan.</p>
@@ -113,7 +113,7 @@
             </div>
 
             <div class="mt-4 grid gap-4 sm:grid-cols-2">
-                <label class="block">
+                <label class="{% if document_type == 'surat_keluar' or document_type == 'surat_tugas_kuasa' %}hidden {% endif %}block">
                     <span class="mb-1.5 block text-sm font-semibold text-slate-700">Tujuan</span>
                     <select id="filterTujuan"
                             class="h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-800 outline-none transition focus:border-blue-500 focus:ring-2 focus:ring-blue-100">

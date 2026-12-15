@@ -1,0 +1,10 @@
+<div class="grid">
+    <div class="cell border-bottom border-right border-top border-left"><div class="label-row"><div class="label">Nomor Agenda</div><div class="colon" aria-hidden="true"></div><div class="value">{{ disposisi.nomor_agenda }}</div></div></div>
+    <div class="cell border-bottom border-right border-top"><div class="label-row"><div class="label">Tanggal Surat</div><div class="colon" aria-hidden="true"></div><div class="value">{{ disposisi.tanggal_surat|date:"d F Y" }}</div></div></div>
+    <div class="cell border-bottom border-right border-left"><div class="label-row"><div class="label">No Surat</div><div class="colon" aria-hidden="true"></div><div class="value">{{ disposisi.nomor_surat }}</div></div></div>
+    <div class="cell border-bottom border-right"><div class="label-row"><div class="label">Jenis Surat</div><div class="colon" aria-hidden="true"></div><div class="value">{{ disposisi.get_jenis_surat_display }}</div></div></div>
+    <div class="cell border-bottom border-right border-left"><div class="label-row"><div class="label">Dari</div><div class="colon" aria-hidden="true"></div><div class="value">{{ disposisi.pengirim }}</div></div></div>
+    <div class="cell border-bottom border-right"><div class="label-row"><div class="label">Kepada</div><div class="colon" aria-hidden="true"></div><div class="value">{{ disposisi.kepada }}</div></div></div>
+    <div class="cell perihal border-bottom border-right border-left"><div class="label-row"><div class="label">Perihal</div><div class="colon" aria-hidden="true"></div><div class="value">{{ disposisi.perihal|linebreaksbr }}</div></div></div>
+    <div class="cell perihal border-bottom border-right border-left"><div class="label-row"><div class="label">Keterangan</div><div class="colon" aria-hidden="true"></div><div class="value">{{ disposisi.keterangan|linebreaksbr }}</div></div></div>
+</div>

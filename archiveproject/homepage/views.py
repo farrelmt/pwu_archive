@@ -424,6 +424,7 @@ def dashboard(request):
             {"page": "disposisi", "url": "disposisi", "title": "Surat Masuk", "icon": "disposisi"},
             {"page": "nota_dinas", "url": "notadinas", "title": "Nota Dinas", "icon": "nota_dinas"},
             {"page": "surat_keluar", "url": "suratkeluar", "title": "Surat Keluar", "icon": "surat_keluar"},
+            {"page": "surat_tugas_kuasa", "url": "surattugaskuasa", "title": "Surat Tugas/Kuasa", "icon": "surat_keluar"},
         ])
     links.extend([
         {"page": "inbox", "url": "inbox", "title": "Inbox", "icon": "inbox"},
@@ -450,6 +451,14 @@ def surat_keluar(request):
         raise PermissionDenied
     from disposisi.views import list_disposisi
     return list_disposisi(request, document_type='surat_keluar')
+
+
+@login_required(login_url='accounts:login')
+def surat_tugas_kuasa(request):
+    if not request.user.can_view_all_archive:
+        raise PermissionDenied
+    from disposisi.views import list_disposisi
+    return list_disposisi(request, document_type='surat_tugas_kuasa')
 
 
 def _document_list_context(request, queryset):

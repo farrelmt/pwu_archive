@@ -11,6 +11,7 @@ register_converter(EncryptedDisposisiIdConverter, 'disposisi_id')
 urlpatterns = [
     path('', views.list_disposisi, name='disposisi'),
     path('export/archive/', views.export_disposisi_archive, name='export_archive'),
+    path('excel/delete/', views.delete_excel_imports, name='delete_excel_imports'),
     path(
         'agenda/refresh/',
         views.refresh_agenda_numbers,
@@ -19,6 +20,11 @@ urlpatterns = [
     path('tambah/', views.tambah_disposisi, name='tambahdisposisi'),
     path('<disposisi_id:pk>/', views.detail_disposisi, name='detaildisposisi'),
     path('edit/<disposisi_id:pk>/', views.update_disposisi, name='editdisposisi'),
+    path('document/upload/<disposisi_id:pk>/', views.upload_letter_document, name='upload_letter_document'),
+    path('<disposisi_id:pk>/signature/request/', views.request_letter_signature, name='request_letter_signature'),
+    path('<disposisi_id:pk>/signature/return/', views.return_signed_letter, name='return_signed_letter'),
+    path('<disposisi_id:pk>/signature/page/<int:page>/', views.letter_signature_page, name='letter_signature_page'),
+    path('<disposisi_id:pk>/signature/receive/', views.receive_signed_letter, name='receive_signed_letter'),
     path('hapus/<disposisi_id:pk>/', views.hapus_disposisi, name='hapusdisposisi'),
     path('preview/<disposisi_id:pk>/', views.preview_disposisi, name='previewdisposisi'),
     path('preview/<disposisi_id:pk>/pdf/', views.download_disposisi_pdf, name='disposisi_pdf'),
@@ -59,9 +65,19 @@ urlpatterns = [
     ),
     path('<disposisi_id:pk>/upload/', views.upload_disposisi, name='uploaddisposisi'),
     path(
+        '<disposisi_id:pk>/upload/offline/review/',
+        views.review_offline_disposisi,
+        name='reviewoffline',
+    ),
+    path(
         '<disposisi_id:pk>/upload/offline/',
         views.upload_offline_disposisi,
         name='uploadoffline',
+    ),
+    path(
+        '<disposisi_id:pk>/upload/offline/file/',
+        views.upload_offline_file,
+        name='upload_offline_file',
     ),
     path('<disposisi_id:pk>/online/cancel/', views.cancel_online_disposisi, name='cancelonline'),
     path('<disposisi_id:pk>/online/decision/', views.decide_online_disposisi, name='decisiononline'),
@@ -77,4 +93,5 @@ urlpatterns = [
     path('<disposisi_id:pk>/online/complete/', views.complete_shared_disposisi, name='completeonline'),
     path('<disposisi_id:pk>/online/final-approve/', views.approve_completed_disposisi, name='approvecomplete'),
     path('<disposisi_id:pk>/online/final-cancel/', views.cancel_completed_disposisi, name='cancelcomplete'),
+    path('<disposisi_id:pk>/previous-step/', views.return_to_previous_disposisi_step, name='previous_step'),
 ]

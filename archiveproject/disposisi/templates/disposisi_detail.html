@@ -5,202 +5,267 @@
 {% load auth_extras %}
 {% include "partials/disposisi_history.html" %}
 
-<div class="w-full bg-gray-50/10 px-4 py-3 pb-52 select-none sm:pb-40 lg:pb-24">
-    <h1 class="mb-3 text-xl font-bold text-blue-950">Detail {{ disposisi.document_label }}</h1>
-<!--    {% if messages %}-->
-<!--        {% for message in messages %}-->
-<!--        <div role="alert"-->
-<!--             class="mb-3 rounded border px-4 py-3 text-sm font-medium-->
-<!--                    {% if message.tags == 'error' %}border-red-300 bg-red-50 text-red-700{% else %}border-green-300 bg-green-50 text-green-800{% endif %}">-->
-<!--            {{ message }}-->
-<!--        </div>-->
-<!--        {% endfor %}-->
-<!--    {% endif %}-->
-    <form method="post">
-    {% csrf_token %}
-        <div class="flex justify-end items-start">
+<div class="letter-detail" data-document-type="{{ disposisi.document_type }}">
+    <header class="letter-detail-hero">
+        <div>
+            <p class="letter-detail-type">Detail {{ disposisi.document_label }}</p>
+            <h1>{{ disposisi.perihal|default:disposisi.document_label }}</h1>
+        </div>
+        <span class="letter-status{% if disposisi.status_pengajuan == 'SELESAI' %} letter-status-complete{% elif disposisi.status_pengajuan == 'DIBUAT' or disposisi.status_pengajuan == 'ARSIP' %} letter-status-neutral{% endif %}">
+            {% if disposisi.status_pengajuan == 'SELESAI' %}Selesai{% elif is_letter_archive and disposisi.status_pengajuan == 'DIBUAT' %}Siap Dikirim{% else %}{{ disposisi.get_status_pengajuan_display }}{% endif %}
+        </span>
+    </header>
+
+    {% for message in messages %}
+    <p role="alert" class="letter-alert{% if message.tags == 'error' %} letter-alert-error{% endif %}">{{ message }}</p>
+    {% endfor %}
+
+    <form method="post" enctype="multipart/form-data">
+        {% csrf_token %}
+        {% if not is_letter_archive and not disposisi.is_legacy_import %}
             {% include "partials/disposisi_progress.html" %}
-        </div>
+        {% endif %}
 
-        <div class="flex justify-between items-start mb-2">
-            <div class="space-y-2">
-                <div class="flex items-center justify-between">
-                    <div class="flex mt-1">
-                        <p class="text-md font-semibold w-70">Tanggal Surat Diterima</p>
-                        <p class="text-md my-1">{{ disposisi.tanggal_surat_diterima |tanggal_id }}</p>
-                    </div>
-                </div>
-            </div>
-        </div>
-
-        <div class="space-y-2">
-            <div class="flex items-center">
-                <p class="text-md font-semibold w-70">Nomor Agenda</p>
-                <p class="text-md my-1">{{ disposisi.nomor_agenda }}</p>
-            </div>
-
-            <div class="flex items-center">
-                <p class="text-md font-semibold w-70">Tanggal Surat</p>
-                <p class="text-md my-1">{{ disposisi.tanggal_surat |tanggal_id }}</p>
-            </div>
-
-            <div class="flex items-center">
-                <p class="text-md font-semibold w-70">Nomor Surat</p>
-                <p class="text-md my-1">{{ disposisi.nomor_surat }}</p>
-            </div>
-
-            <div class="flex items-center">
-                <p class="text-md font-semibold w-70">Pengirim</p>
-                <p class="text-md my-1">{{ disposisi.pengirim }}</p>
-            </div>
-
-            <div class="flex items-center">
-                <p class="text-md font-semibold w-70">Lampiran</p>
-                <p class="text-md my-1">{{ disposisi.lampiran }}</p>
-            </div>
-
-            <div class="flex items-center">
-                <p class="text-md font-semibold w-70">Tujuan</p>
-                <p class="text-md my-1">{{ disposisi.get_tujuan_display }}</p>
-            </div>
-
-            <div class="flex items-center">
-                <p class="text-md font-semibold w-70">Metode Disposisi</p>
-                <p class="text-md my-1">
-                    {% if disposisi.tipe_disposisi == 'ONLINE' %}
-                        Online
-                    {% elif disposisi.tipe_disposisi == 'OFFLINE' %}
-                        Offline
-                    {% else %}
-                        Belum Dipilih
+        <div class="letter-detail-grid">
+            <section class="letter-panel" aria-labelledby="letter-details-title">
+                <h2 id="letter-details-title">Rincian Surat</h2>
+                <dl class="letter-fields">
+                    <div><dt>Nomor Agenda</dt><dd>{{ disposisi.nomor_agenda|default:"—" }}</dd></div>
+                    {% if disposisi.document_type != 'nota_dinas' %}
+                    <div><dt>Nomor Surat</dt><dd>{{ disposisi.nomor_surat|default:"—" }}</dd></div>
                     {% endif %}
-                </p>
-            </div>
+                    <div><dt>Tanggal Surat</dt><dd>{{ disposisi.tanggal_surat|tanggal_id|default:"—" }}</dd></div>
+                    {% if not is_letter_archive %}
+                    <div><dt>Tanggal Surat Diterima</dt><dd>{{ disposisi.tanggal_surat_diterima|tanggal_id|default:"—" }}</dd></div>
+                    {% endif %}
+                    <div>
+                        <dt>{% if disposisi.document_type == 'surat_keluar' %}Kepada Yth.{% elif disposisi.document_type == 'surat_tugas_kuasa' %}Dari{% else %}Pengirim{% endif %}</dt>
+                        <dd>{{ disposisi.pengirim|default:"—" }}</dd>
+                    </div>
+                    {% if disposisi.document_type == 'surat_tugas_kuasa' %}
+                    <div><dt>Kepada</dt><dd>{{ disposisi.kepada|default:"—" }}</dd></div>
+                    <div><dt>Jenis Surat</dt><dd>{{ disposisi.get_jenis_surat_display|default:"—" }}</dd></div>
+                    {% else %}
+                    <div><dt>Klasifikasi</dt><dd>{{ disposisi.get_klasifikasi_display|default:"—" }}</dd></div>
+                    <div><dt>Lampiran</dt><dd>{{ disposisi.lampiran|default:"—" }}</dd></div>
+                    <div><dt>Tembusan</dt><dd>{{ disposisi.tembusan|default:"—" }}</dd></div>
+                    {% endif %}
+                    {% if is_letter_archive %}
+                    <div><dt>Pembuat Surat</dt><dd>{{ disposisi.petunjuk_no_surat_lain|default:"—" }}</dd></div>
+                    <div><dt>Pengirim Surat</dt><dd>{{ disposisi.keterangan|default:"—" }}</dd></div>
+                    {% endif %}
+                </dl>
+            </section>
 
-            {% if disposisi.status_pengajuan == 'DIISI' or disposisi.status_pengajuan == 'DIBAGIKAN' or disposisi.status_pengajuan == 'VERIFIKASI' or disposisi.status_pengajuan == 'SELESAI' %}
-            <div id="sharedRecipientDescription" class="flex items-start">
-                <p class="text-md font-semibold w-70 pt-2">Dibagikan Kepada</p>
-                <div class="my-1 flex flex-1 flex-wrap gap-2">
-                    {% for recipient in disposisi.shared_recipients.all %}
-                    <span class="rounded px-3 py-1 text-sm font-medium
-                                 {% if not recipient.requires_action or disposisi.tipe_disposisi == 'OFFLINE' or disposisi.status_pengajuan == 'DIISI' %}bg-blue-100 text-blue-900{% elif recipient.agreed_at %}bg-green-100 text-green-800{% elif recipient.received_at %}bg-yellow-100 text-yellow-800{% else %}bg-red-100 text-red-800{% endif %}">
-                        {{ recipient.get_role_display }}
-                        {% if disposisi.tipe_disposisi == 'ONLINE' %}
-                        <span class="ml-1 text-xs font-semibold">
-                            {% if recipient.requires_action %}{% if disposisi.status_pengajuan == 'DIISI' %}(Dipilih){% elif recipient.agreed_at %}(Selesai){% elif recipient.received_at %}(Sudah diterima){% else %}(Belum diterima){% endif %}{% endif %}
-                        </span>
-                        {% endif %}
-                    </span>
-                    {% empty %}
-                    <span class="text-sm text-gray-500">Belum ada penerima.</span>
-                    {% endfor %}
-                </div>
-            </div>
-            {% endif %}
-
-            <div class="flex items-center">
-                <p class="text-md font-semibold w-70">Tembusan</p>
-                <p class="text-md my-1">{{ disposisi.tembusan }}</p>
-            </div>
-
-            <div class="flex items-center shrink-0">
-                <p class="text-md font-semibold w-70">Perihal</p>
-                <p class="text-md my-1 flex-1">{{ disposisi.perihal }}</p>
-            </div>
+            <section class="letter-panel" aria-labelledby="letter-documents-title">
+                <h2 id="letter-documents-title">Dokumen</h2>
+                <dl class="letter-fields letter-sidebar-fields">
+                    <div>
+                        <dt>Dokumen Surat</dt>
+                        <dd>
+                            {% if disposisi.dokumen_surat_masuk %}
+                            <span class="letter-file-state letter-file-present">Sudah diunggah</span>
+                            {% elif disposisi.source_document_url %}
+                            <span class="letter-file-state letter-file-linked">Tersedia melalui link</span>
+                            {% else %}
+                            <span class="letter-file-state letter-file-missing">Belum diunggah</span>
+                            {% endif %}
+                        </dd>
+                    </div>
+                    {% if disposisi.requires_letter_signature %}
+                    <div><dt>Penandatangan</dt><dd>{{ disposisi.get_tujuan_display }}</dd></div>
+                    {% if disposisi.signed_letter %}
+                    <div><dt>Surat Bertanda Tangan</dt><dd><span class="letter-file-state letter-file-present">Tersedia</span></dd></div>
+                    {% endif %}
+                    {% elif not is_letter_archive %}
+                    <div><dt>Tujuan</dt><dd>{{ disposisi.get_tujuan_display|default:"—" }}</dd></div>
+                    <div>
+                        <dt>Metode Disposisi</dt>
+                        <dd>{% if disposisi.tipe_disposisi == 'ONLINE' %}Online{% elif disposisi.tipe_disposisi == 'OFFLINE' %}Offline{% else %}Belum Dipilih{% endif %}</dd>
+                    </div>
+                    {% endif %}
+                </dl>
+            </section>
         </div>
 
-        <div class="detail-action-bar fixed bottom-0 left-0 right-0 z-20 lg:left-64
-                    px-4 py-3 backdrop-blur">
-          <div class="mx-auto flex w-full flex-col gap-3
-                      lg:flex-row lg:items-center lg:justify-between">
-            <div class="flex flex-wrap items-center gap-2">
+        {% if not is_letter_archive %}
+        {% if disposisi.status_pengajuan == 'DIISI' or disposisi.status_pengajuan == 'DIBAGIKAN' or disposisi.status_pengajuan == 'VERIFIKASI' or disposisi.status_pengajuan == 'SELESAI' %}
+        <section id="sharedRecipientDescription" class="letter-panel letter-extra-panel" aria-labelledby="letter-recipients-title">
+            <h2 id="letter-recipients-title">Dibagikan Kepada</h2>
+            <div class="flex flex-wrap gap-2">
+                {% for recipient in disposisi.shared_recipients.all %}
+                <span class="letter-recipient rounded px-3 py-1 text-sm font-medium
+                             {% if not recipient.requires_action or disposisi.status_pengajuan == 'DIISI' %}bg-blue-100 text-blue-900{% elif recipient.agreed_at %}bg-green-100 text-green-800{% elif recipient.received_at %}bg-yellow-100 text-yellow-800{% else %}bg-red-100 text-red-800{% endif %}">
+                    {{ recipient.get_role_display }}
+                    {% if disposisi.status_pengajuan != 'SELESAI' or disposisi.tipe_disposisi == 'ONLINE' %}
+                    {% if recipient.requires_action %}
+                    <span class="text-xs font-semibold">
+                        {% if disposisi.status_pengajuan == 'DIISI' %}(Dipilih){% elif recipient.agreed_at %}(Selesai){% elif recipient.received_at %}(Sudah diterima){% else %}(Belum diterima){% endif %}
+                    </span>
+                    {% endif %}
+                    {% endif %}
+                </span>
+                {% empty %}
+                {% if not disposisi.offline_other_recipient %}<span class="text-sm text-slate-600">Belum ada penerima.</span>{% endif %}
+                {% endfor %}
+                {% if disposisi.offline_other_recipient %}<span class="letter-recipient rounded bg-blue-100 px-3 py-1 text-sm font-medium text-blue-900">{{ disposisi.offline_other_recipient }}</span>{% endif %}
+            </div>
+        </section>
+        {% endif %}
+        {% endif %}
+
+        {% if disposisi.is_legacy_import %}
+        <details class="letter-panel letter-extra-panel">
+            <summary>Nilai asli dari spreadsheet</summary>
+            <div class="letter-source-links">
+                {% if disposisi.source_cover_url and not is_letter_archive %}<a href="{{ disposisi.source_cover_url }}" target="_blank" rel="noopener noreferrer">Buka baju surat</a>{% endif %}
+                {% if disposisi.source_document_url %}<a href="{{ disposisi.source_document_url }}" target="_blank" rel="noopener noreferrer">Buka dokumen</a>{% endif %}
+            </div>
+            <dl class="letter-fields">
+                {% for label, value in disposisi.legacy_data.values.items %}
+                <div><dt>{{ label }}</dt><dd>{{ value|default:"—" }}</dd></div>
+                {% endfor %}
+            </dl>
+        </details>
+        {% endif %}
+
+        {% if missing_completion_documents %}
+        <p class="letter-alert letter-alert-warning">Unggah {{ missing_completion_documents|join:", " }} sebelum menyelesaikan disposisi.</p>
+        {% endif %}
+        {% if disposisi.requires_letter_signature and disposisi.status_pengajuan == 'DIBUAT' and not disposisi.dokumen_surat_masuk %}
+        <p class="letter-alert letter-alert-warning">Unggah dokumen surat sebelum mengirim permintaan tanda tangan.</p>
+        {% endif %}
+
+        <div class="detail-action-bar">
+          <div class="detail-action-groups">
+            <div class="detail-action-tools">
                 <a href="{% if can_approve_this_disposisi and disposisi.tipe_disposisi == 'ONLINE' and disposisi.status_pengajuan == 'DIAJUKAN' %}{% url 'homepage:monitor' %}{% else %}{{ disposisi.get_document_list_url }}{% endif %}"
-                   class="inline-flex h-10 items-center justify-center whitespace-nowrap rounded
-                          border border-blue-950 bg-white px-4 text-sm font-semibold text-blue-950
-                          hover:bg-gray-100">
+                   class="detail-button">
                     Kembali
                 </a>
-                <button type="button" id="historyButton"
-                        class="inline-flex h-10 items-center justify-center whitespace-nowrap rounded
-                               border border-blue-950 bg-white px-4 text-sm font-semibold text-blue-950
-                               hover:bg-blue-50 cursor-pointer">
+                <button type="button" id="historyButton" aria-controls="historyDisposisi" aria-expanded="false"
+                        class="detail-button">
                     History
                 </button>
                 {% if selected_recipient_roles %}
                 <button type="button" id="activityLogButton"
-                        class="inline-flex h-10 items-center justify-center whitespace-nowrap rounded
-                               border border-blue-950 bg-white px-4 text-sm font-semibold text-blue-950
-                               hover:bg-blue-50 cursor-pointer">
+                        class="detail-button">
                     Tindak Lanjut
                 </button>
-                {% if is_share_recipient and share_recipient.agreed_at and is_shared_online %}
-                <button type="button" id="openActivityModal"
-                        class="inline-flex h-10 items-center justify-center whitespace-nowrap rounded
-                               bg-blue-950 px-5 text-sm font-semibold text-white
-                               hover:bg-blue-900 cursor-pointer">
-                    Edit Tindak Lanjut
-                </button>
                 {% endif %}
-                {% endif %}
-                {% if disposisi.tipe_disposisi == 'ONLINE' and disposisi.status_pengajuan == 'SELESAI' and request.user.can_share_disposisi %}
-                <button type="submit"
-                        id="cancelCompletedDisposisi"
-                        formaction="{% url 'disposisi:cancelcomplete' disposisi.id %}"
-                        formmethod="post"
-                        data-confirm="Batalkan status Selesai dan kembalikan disposisi ke Verifikasi?"
-                        class="inline-flex h-10 items-center justify-center whitespace-nowrap rounded
-                               border border-red-700 bg-white px-4 text-sm font-semibold text-red-700
-                               hover:bg-red-50 cursor-pointer">
-                    Batalkan Selesai
-                </button>
-                {% endif %}
-                {% if request.user|can_edit_disposisi %}
-                {% if disposisi.status_pengajuan != 'SELESAI' %}
-                <a href="{% url 'disposisi:editdisposisi' disposisi.id %}"
-                   class="inline-flex h-10 items-center justify-center whitespace-nowrap rounded
-                          bg-blue-950 px-4 text-sm font-semibold text-white hover:bg-blue-900">
-                    Edit
+                {% if disposisi.requires_letter_signature and disposisi.dokumen_surat_masuk %}
+                <a href="{% url 'disposisi:preview_document' disposisi.pk 'surat-masuk' %}" target="_blank" rel="noopener noreferrer"
+                   class="detail-button">
+                    Dokumen Asli
                 </a>
-                {% endif %}
-                {% endif %}
-            </div>
-            <div class="flex max-w-full flex-wrap items-center gap-2 lg:justify-end">
-                {% if show_combined_director_document %}
+                {% elif show_combined_director_document %}
                 <a href="{% url 'disposisi:combined_director_document' disposisi.pk %}"
                    id="btnPreview" target="_blank" rel="noopener noreferrer"
-                   class="inline-flex h-10 items-center justify-center whitespace-nowrap rounded
-                          border border-blue-950 bg-white px-4 text-sm font-semibold text-blue-950
-                          hover:bg-blue-50">
+                   class="detail-button">
                     {{ combined_director_document_label }}
                 </a>
-                {% else %}
+                {% elif disposisi.dokumen_surat_masuk %}
                 <a href="{% url 'disposisi:preview_document' disposisi.pk 'surat-masuk' %}"
                    id="btnPreview" target="_blank" rel="noopener noreferrer"
-                   class="inline-flex h-10 items-center justify-center whitespace-nowrap rounded
-                          border border-blue-950 bg-white px-4 text-sm font-semibold text-blue-950
-                          hover:bg-blue-50">
+                   class="detail-button">
                     Dokumen Surat
                 </a>
+                {% elif disposisi.source_document_url %}
+                <a href="{{ disposisi.source_document_url }}" id="btnPreview" target="_blank" rel="noopener noreferrer"
+                   class="detail-button">Dokumen Surat</a>
+                {% elif disposisi.document_type == 'surat_masuk' %}
+                <a href="{% url 'disposisi:previewdisposisi' disposisi.pk %}" id="btnPreview" target="_blank" rel="noopener noreferrer"
+                   class="detail-button">Preview</a>
                 {% endif %}
-                {% if disposisi.status_pengajuan == 'DIBUAT' %}
+                {% if disposisi.signed_letter %}
+                <a href="{% url 'disposisi:preview_document' disposisi.pk 'surat-bertanda-tangan' %}" target="_blank" rel="noopener noreferrer"
+                   class="detail-button">
+                    Surat Bertanda Tangan
+                </a>
+                {% endif %}
+                {% if request.user|can_edit_disposisi and disposisi.document_type != 'surat_tugas_kuasa' %}
+                {% if not disposisi.requires_letter_signature or disposisi.status_pengajuan == 'DIBUAT' %}
+                <input type="file" name="dokumen_surat_masuk" id="letterUploadInput" accept=".pdf,.jpg,.jpeg,.png" class="sr-only" tabindex="-1">
+                <button type="button" id="openLetterUpload"
+                        class="detail-button">Upload Dokumen</button>
+                <button type="submit" id="submitLetterUpload" formaction="{% url 'disposisi:upload_letter_document' disposisi.pk %}" formmethod="post" formnovalidate class="hidden" tabindex="-1">Simpan Dokumen</button>
+                {% endif %}
+                {% endif %}
+                {% if can_upload_offline_file %}
+                <input type="file" name="dokumen_disposisi" id="offlineUploadInput" accept=".pdf,.jpg,.jpeg,.png" class="sr-only" tabindex="-1">
+                <button type="button" id="openOfflineUpload"
+                        class="detail-button">Upload Disposisi Offline</button>
+                <button type="submit" id="submitOfflineUpload" formaction="{% url 'disposisi:upload_offline_file' disposisi.pk %}" formmethod="post" formnovalidate class="hidden" tabindex="-1">Simpan Disposisi Offline</button>
+                {% endif %}
+                {% if can_edit_detail or can_delete_detail or previous_step_label %}
+                <details class="detail-action-menu" id="detailActionMenu">
+                    <summary class="detail-button">Lainnya</summary>
+                    <div class="detail-menu-panel">
+                        {% if can_edit_detail %}
+                        <a href="{% url 'disposisi:editdisposisi' disposisi.id %}"
+                           class="detail-button">
+                            Edit
+                        </a>
+                        {% endif %}
+                        {% if can_delete_detail %}
+                        <button type="submit" formaction="{% url 'disposisi:hapusdisposisi' disposisi.id %}" formmethod="post"
+                                data-confirm="Hapus disposisi ini beserta dokumennya?"
+                                class="detail-button detail-button-danger">Hapus</button>
+                        {% endif %}
+                        {% if previous_step_label %}
+                        <button type="submit"
+                                formaction="{% url 'disposisi:previous_step' disposisi.id %}"
+                                formmethod="post" formnovalidate
+                                name="previous_step_token" value="{{ previous_step_token }}"
+                                data-confirm="Kembalikan disposisi ke tahap {{ previous_step_label }}?{% if previous_step_requires_signature %} Tahap ini perlu ditandatangani ulang.{% endif %}"
+                                class="detail-button detail-button-danger">
+                            Kembali ke {{ previous_step_label }}
+                        </button>
+                        {% endif %}
+                    </div>
+                </details>
+                {% endif %}
+            </div>
+            <div class="detail-workflow-actions">
+                {% if selected_recipient_roles and is_share_recipient and share_recipient.agreed_at and is_shared_online %}
+                <button type="button" id="openActivityModal" class="detail-button detail-button-primary">Edit Tindak Lanjut</button>
+                {% endif %}
+                {% if is_letter_archive %}
+                    {% if request.user|can_edit_disposisi and disposisi.requires_letter_signature %}
+                        {% if disposisi.status_pengajuan == 'DIBUAT' and disposisi.dokumen_surat_masuk %}
+                        <button type="submit" formaction="{% url 'disposisi:request_letter_signature' disposisi.pk %}"
+                                class="detail-button detail-button-primary">
+                            Minta Tanda Tangan
+                        </button>
+                        {% elif disposisi.status_pengajuan == 'TERIMA_TTD' and disposisi.signed_letter %}
+                        <button type="submit" formaction="{% url 'disposisi:receive_signed_letter' disposisi.pk %}"
+                                class="detail-button detail-button-primary detail-button-complete">
+                            Terima dan Selesaikan
+                        </button>
+                        {% endif %}
+                    {% endif %}
+                    {% if can_sign_letter %}
+                    <a href="{% url 'disposisi:return_signed_letter' disposisi.pk %}"
+                            class="detail-button detail-button-primary">
+                        Tanda Tangani Online
+                    </a>
+                    {% endif %}
+                {% elif disposisi.status_pengajuan == 'DIBUAT' %}
                     {% if request.user|can_edit_disposisi %}
                     <a href="{% url 'disposisi:uploaddisposisi' disposisi.id %}"
-                       class="inline-flex h-10 items-center justify-center whitespace-nowrap rounded
-                              bg-blue-950 px-4 text-sm font-semibold text-white hover:bg-blue-900">
+                       class="detail-button detail-button-primary">
                         Lanjutkan
                     </a>
                     {% endif %}
                 {% elif disposisi.tipe_disposisi == 'ONLINE' and disposisi.status_pengajuan == 'DIAJUKAN' %}
                     {% if can_review_dirut_input %}
                     <a href="{% url 'disposisi:isionline' disposisi.id %}"
-                       class="inline-flex h-10 items-center justify-center whitespace-nowrap rounded
-                              bg-blue-950 px-4 text-sm font-semibold text-white hover:bg-blue-900">
+                       class="detail-button detail-button-primary">
                         Tinjau Isi Dirut
                     </a>
                     {% elif can_approve_this_disposisi %}
                     <a href="{% url 'disposisi:isionline' disposisi.id %}"
-                       class="inline-flex h-10 items-center justify-center whitespace-nowrap rounded
-                              bg-green-700 px-4 text-sm font-semibold text-white hover:bg-green-800">
+                       class="detail-button detail-button-primary detail-button-complete">
                         Isi Disposisi
                     </a>
                     <button type="submit"
@@ -209,24 +274,19 @@
                             name="keputusan"
                             value="TOLAK"
                             data-confirm="Tolak pengajuan disposisi online ini?"
-                            class="inline-flex h-10 items-center justify-center whitespace-nowrap rounded
-                                   bg-red-700 px-4 text-sm font-semibold text-white
-                                   hover:bg-red-800 cursor-pointer">
+                            class="detail-button detail-button-danger">
                         Tolak
                     </button>
                     {% else %}
-                    <span class="inline-flex h-10 items-center justify-center whitespace-nowrap rounded
-                                 bg-yellow-100 px-4 text-sm font-semibold text-yellow-800">
+                    <span class="detail-action-status detail-status-waiting">
                         {{ online_waiting_label }}
                     </span>
-                    {% if request.user|can_edit_disposisi %}
+                    {% if request.user|can_edit_disposisi and not previous_step_label %}
                     <button type="submit"
                             formaction="{% url 'disposisi:cancelonline' disposisi.id %}"
                             formmethod="post"
                             data-confirm="Batalkan pengajuan online ini?"
-                            class="inline-flex h-10 items-center justify-center whitespace-nowrap rounded
-                                   bg-red-700 px-4 text-sm font-semibold text-white
-                                   hover:bg-red-800 cursor-pointer">
+                            class="detail-button detail-button-danger">
                         Batalkan Disposisi Online
                     </button>
                     {% endif %}
@@ -234,61 +294,49 @@
                 {% elif disposisi.tipe_disposisi == 'OFFLINE' and disposisi.status_pengajuan == 'DIISI' %}
                     <a href="{% url 'disposisi:preview_uploaded_disposisi' disposisi.id %}"
                        target="_blank" rel="noopener noreferrer"
-                       class="inline-flex h-10 items-center justify-center whitespace-nowrap rounded
-                              border border-blue-950 bg-white px-4 text-sm font-semibold text-blue-950
-                              hover:bg-blue-50">
+                       class="detail-button">
                         Disposisi
                     </a>
                     {% if can_share_this_disposisi %}
                     <button type="button" id="openShareModal"
-                            class="inline-flex h-10 items-center justify-center whitespace-nowrap rounded
-                                   bg-blue-950 px-5 text-sm font-semibold text-white
-                                   hover:bg-blue-900 cursor-pointer">
+                            class="detail-button detail-button-primary">
                         Bagikan
                     </button>
                     {% else %}
-                    <span class="inline-flex h-10 items-center justify-center whitespace-nowrap rounded
-                                 bg-yellow-100 px-4 text-sm font-semibold text-yellow-800">
+                    <span class="detail-action-status detail-status-waiting">
                         Menunggu Dibagikan
                     </span>
                     {% endif %}
                 {% elif disposisi.tipe_disposisi == 'ONLINE' and disposisi.status_pengajuan == 'DIISI' %}
                     {% if can_review_dirut_input %}
                     <a href="{% url 'disposisi:isionline' disposisi.id %}"
-                       class="inline-flex h-10 items-center justify-center whitespace-nowrap rounded bg-blue-950 px-4 text-sm font-semibold text-white hover:bg-blue-900">
+                       class="detail-button detail-button-primary">
                         Tinjau Isi Dirut
                     </a>
                     {% elif can_share_this_disposisi %}
                     <button type="button" id="openShareModal"
-                            class="inline-flex h-10 items-center justify-center whitespace-nowrap rounded
-                                   bg-blue-950 px-5 text-sm font-semibold text-white
-                                   hover:bg-blue-900 cursor-pointer">
+                            class="detail-button detail-button-primary">
                         Bagikan
                     </button>
                     {% else %}
-                    <span class="inline-flex h-10 items-center justify-center whitespace-nowrap rounded
-                                 bg-green-100 px-4 text-sm font-semibold text-green-800">
+                    <span class="detail-action-status detail-status-success">
                         Disetujui
                     </span>
                     {% endif %}
                 {% elif is_shared_online %}
                     {% if can_share_this_disposisi %}
                     <button type="button" id="openShareModal"
-                            class="inline-flex h-10 items-center justify-center whitespace-nowrap rounded
-                                   bg-blue-950 px-5 text-sm font-semibold text-white
-                                   hover:bg-blue-900 cursor-pointer">
+                            class="detail-button detail-button-primary">
                         Edit Penerima
                     </button>
                     {% endif %}
                     {% if is_share_recipient and not is_actionable_share_recipient %}
-                    <span class="inline-flex min-h-10 max-w-md items-center justify-center rounded
-                                 bg-blue-100 px-4 py-2 text-center text-sm font-semibold text-blue-900">
+                    <span class="detail-action-status detail-status-info">
                         Telah Dibagikan
                     </span>
                     {% elif is_actionable_share_recipient %}
                     {% if share_recipient.agreed_at %}
-                    <span class="inline-flex min-h-10 max-w-md items-center justify-center rounded
-                                 bg-yellow-100 px-4 py-2 text-center text-sm font-semibold text-yellow-800">
+                    <span class="detail-action-status detail-status-waiting">
                         {% if disposisi.status_pengajuan == 'VERIFIKASI' %}
                             Tindak lanjut sudah dikirim — menunggu persetujuan Sekretaris
                         {% else %}
@@ -297,9 +345,7 @@
                     </span>
                     {% elif share_recipient.received_at %}
                     <button type="button" id="openActivityModal"
-                            class="inline-flex h-10 items-center justify-center whitespace-nowrap rounded
-                                   bg-green-700 px-5 text-sm font-semibold text-white
-                                   hover:bg-green-800 cursor-pointer">
+                            class="detail-button detail-button-primary detail-button-complete">
                         Done
                     </button>
                     {% else %}
@@ -307,9 +353,7 @@
                             formaction="{% url 'disposisi:receiveonline' disposisi.id %}"
                             formmethod="post"
                             formnovalidate
-                            class="inline-flex h-10 items-center justify-center whitespace-nowrap rounded
-                                   bg-blue-950 px-5 text-sm font-semibold text-white
-                                   hover:bg-blue-900 cursor-pointer">
+                            class="detail-button detail-button-primary">
                         Terima
                     </button>
                     {% endif %}
@@ -319,46 +363,31 @@
                             formaction="{% url 'disposisi:approvecomplete' disposisi.id %}"
                             formmethod="post"
                             data-confirm="Setujui disposisi ini sebagai selesai?"
-                            class="inline-flex h-10 items-center justify-center whitespace-nowrap rounded
-                                   bg-green-700 px-5 text-sm font-semibold text-white
-                                   hover:bg-green-800 cursor-pointer">
+                            class="detail-button detail-button-primary detail-button-complete">
                         Approve
                     </button>
                     {% elif disposisi.status_pengajuan == 'VERIFIKASI' %}
-                    <span class="inline-flex h-10 items-center justify-center whitespace-nowrap rounded
-                                 bg-yellow-100 px-4 text-sm font-semibold text-yellow-800">
+                    <span class="detail-action-status detail-status-waiting">
                         Menunggu Persetujuan Sekretaris
                     </span>
                     {% else %}
-                    <span class="inline-flex h-10 items-center justify-center whitespace-nowrap rounded
-                                 bg-blue-100 px-4 text-sm font-semibold text-blue-900">
+                    <span class="detail-action-status detail-status-info">
                         Telah Dibagikan
                     </span>
                     {% endif %}
                     {% endif %}
                 {% elif disposisi.tipe_disposisi == 'ONLINE' and disposisi.status_pengajuan == 'SELESAI' %}
-                    <span class="inline-flex h-10 items-center justify-center whitespace-nowrap rounded
-                                 bg-green-100 px-4 text-sm font-semibold text-green-800">
+                    <span class="detail-action-status detail-status-success">
                         Selesai
                     </span>
                 {% elif disposisi.tipe_disposisi == 'OFFLINE' and disposisi.status_pengajuan == 'SELESAI' %}
-                    <a href="{% url 'disposisi:preview_uploaded_disposisi' disposisi.id %}"
-                       target="_blank" rel="noopener noreferrer"
-                       class="inline-flex h-10 items-center justify-center whitespace-nowrap rounded
-                              border border-blue-950 bg-white px-4 text-sm font-semibold text-blue-950
-                              hover:bg-blue-50">
-                        Disposisi
-                    </a>
-                    <span class="inline-flex h-10 items-center justify-center whitespace-nowrap rounded
-                                 bg-green-100 px-4 text-sm font-semibold text-green-800">
+                    <span class="detail-action-status detail-status-success">
                         Selesai
                     </span>
                 {% elif disposisi.dokumen_disposisi %}
                     <a href="{% url 'disposisi:preview_uploaded_disposisi' disposisi.id %}"
                        target="_blank" rel="noopener noreferrer"
-                       class="inline-flex h-10 items-center justify-center whitespace-nowrap rounded
-                              border border-blue-950 bg-white px-4 text-sm font-semibold text-blue-950
-                              hover:bg-blue-50">
+                       class="detail-button">
                         Disposisi
                     </a>
                 {% endif %}
@@ -388,7 +417,7 @@
                     {% for role_code, role_label in share_role_choices %}
                     <label class="flex cursor-pointer items-start gap-3 rounded border border-gray-200 p-3 hover:bg-blue-50">
                         <input type="checkbox" name="recipients" value="{{ role_code }}"
-                               {% if role_code in selected_recipient_roles %}checked{% endif %}
+                               {% if role_code in share_form_selected_roles %}checked{% endif %}
                                class="mt-1 h-4 w-4 accent-blue-900">
                         <span class="text-sm font-medium text-gray-900">
                             {{ role_label }}
@@ -399,6 +428,13 @@
                     </label>
                     {% endfor %}
                 </fieldset>
+                <div class="px-5 pb-4">
+                    <label for="shareOtherRecipient" class="block text-sm font-medium text-gray-900">Nama penerima lainnya</label>
+                    <input id="shareOtherRecipient" type="text" name="other_recipient" maxlength="255"
+                           value="{{ disposisi.offline_other_recipient }}"
+                           placeholder="Isi jika memilih Lainnya"
+                           class="mt-2 h-10 w-full rounded border border-gray-300 px-3 text-sm">
+                </div>
                 <div class="flex justify-end gap-3 border-t px-5 py-4">
                     <button type="button" id="cancelShareModal"
                             class="inline-flex h-10 items-center rounded border border-gray-300 px-5 text-sm font-semibold hover:bg-gray-100 cursor-pointer">
@@ -419,8 +455,8 @@
         <div id="recipientActivityLogModal"
              class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 p-4"
              role="dialog" aria-modal="true" aria-labelledby="recipientActivityLogTitle">
-            <div class="flex max-h-[85vh] w-full max-w-5xl flex-col rounded-lg bg-white shadow-2xl">
-                <div class="flex items-start justify-between border-b px-5 py-4">
+            <div class="follow-up-dialog follow-up-log">
+                <div class="follow-up-header">
                     <div>
                         <h2 id="recipientActivityLogTitle" class="text-lg font-bold text-blue-950">
                             Tindak Lanjut Penerima
@@ -432,79 +468,41 @@
                     <button type="button" id="closeRecipientActivityLog" aria-label="Tutup"
                             class="rounded px-3 py-1 text-2xl text-gray-500 hover:bg-gray-100 cursor-pointer">&times;</button>
                 </div>
-                <div class="overflow-auto p-5">
-                    <table class="w-full min-w-[850px] border-collapse text-left text-sm">
-                        <thead class="bg-gray-200 text-gray-900">
-                            <tr>
-                                <th class="border border-gray-300 px-3 py-2">User</th>
-                                <th class="border border-gray-300 px-3 py-2">Role</th>
-                                <th class="border border-gray-300 px-3 py-2">Tindak Lanjut</th>
-                                <th class="border border-gray-300 px-3 py-2">Deadline</th>
-                                <th class="border border-gray-300 px-3 py-2">Receive Time</th>
-                                <th class="border border-gray-300 px-3 py-2">Done Time</th>
-                                <th class="border border-gray-300 px-3 py-2">Hasil Akhir</th>
-                                <th class="border border-gray-300 px-3 py-2">Status</th>
-                            </tr>
-                        </thead>
-                        <tbody>
-                            {% for recipient in disposisi.shared_recipients.all %}
-                            <tr class="align-top">
-                                <td class="border border-gray-300 px-3 py-2 font-semibold">
-                                    {% if recipient.completed_by %}
-                                        {{ recipient.completed_by.username }}
-                                    {% else %}
-                                        -
-                                    {% endif %}
-                                </td>
-                                <td class="border border-gray-300 px-3 py-2">
-                                    {{ recipient.get_role_display }}
-                                </td>
-                                <td class="max-w-md whitespace-pre-wrap break-words border border-gray-300 px-3 py-2">
-                                    {{ recipient.activity_description|default:"-" }}
-                                </td>
-                                <td class="whitespace-nowrap border border-gray-300 px-3 py-2 {% if recipient.is_deadline_overdue %}font-semibold text-red-700{% endif %}">
-                                    {% if recipient.deadline %}{{ recipient.deadline|date:"d/m/Y" }}{% else %}-{% endif %}
-                                </td>
-                                <td class="whitespace-nowrap border border-gray-300 px-3 py-2">
-                                    {% if recipient.received_at %}
-                                        {{ recipient.received_at|date:"d/m/Y H:i" }}
-                                    {% else %}
-                                        -
-                                    {% endif %}
-                                </td>
-                                <td class="whitespace-nowrap border border-gray-300 px-3 py-2">
-                                    {% if recipient.agreed_at %}
-                                        {{ recipient.agreed_at|date:"d/m/Y H:i" }}
-                                    {% else %}
-                                        -
-                                    {% endif %}
-                                </td>
-                                <td class="max-w-md whitespace-pre-wrap break-words border border-gray-300 px-3 py-2">
-                                    {{ recipient.follow_up_result|default:"-" }}
-                                </td>
-                                <td class="border border-gray-300 px-3 py-2">
-                                    {% if not recipient.requires_action %}
-                                    <span class="text-gray-500">-</span>
-                                    {% elif recipient.agreed_at %}
-                                    <span class="rounded bg-green-100 px-2 py-1 font-semibold text-green-800">
-                                        Selesai
-                                    </span>
-                                    {% elif recipient.received_at %}
-                                    <span class="rounded bg-yellow-100 px-2 py-1 font-semibold text-yellow-800">
-                                        Diterima
-                                    </span>
-                                    {% else %}
-                                    <span class="rounded bg-red-100 px-2 py-1 font-semibold text-red-800">
-                                        Belum Diterima
-                                    </span>
-                                    {% endif %}
-                                </td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
+                <div class="follow-up-body follow-up-list">
+                    {% for recipient in disposisi.shared_recipients.all %}
+                    <article class="follow-up-card">
+                        <div class="follow-up-card-heading">
+                            <div>
+                                <h3>{{ recipient.get_role_display }}</h3>
+                                {% if recipient.completed_by %}
+                                <p>{{ recipient.completed_by.get_full_name|default:recipient.completed_by.username }} · @{{ recipient.completed_by.username }}</p>
+                                {% endif %}
+                            </div>
+                            {% if not recipient.requires_action %}
+                            <span class="follow-up-status">Informasi</span>
+                            {% elif recipient.agreed_at %}
+                            <span class="follow-up-status follow-up-complete">Selesai</span>
+                            {% elif recipient.received_at %}
+                            <span class="follow-up-status follow-up-received">Diterima</span>
+                            {% else %}
+                            <span class="follow-up-status">Belum Diterima</span>
+                            {% endif %}
+                        </div>
+                        <dl class="follow-up-dates">
+                            <div><dt>Tenggat</dt><dd{% if recipient.is_deadline_overdue %} class="text-red-700 font-semibold"{% endif %}>{{ recipient.deadline|date:"d/m/Y"|default:"—" }}</dd></div>
+                            <div><dt>Waktu Diterima</dt><dd>{{ recipient.received_at|date:"d/m/Y H:i"|default:"—" }}</dd></div>
+                            <div><dt>Waktu Selesai</dt><dd>{{ recipient.agreed_at|date:"d/m/Y H:i"|default:"—" }}</dd></div>
+                        </dl>
+                        {% if recipient.agreed_at or recipient.activity_description or recipient.follow_up_result %}
+                        <dl class="follow-up-notes">
+                            <div><dt>Tindak Lanjut</dt><dd>{{ recipient.activity_description|default:"—" }}</dd></div>
+                            <div><dt>Hasil Akhir</dt><dd>{{ recipient.follow_up_result|default:"—" }}</dd></div>
+                        </dl>
+                        {% endif %}
+                    </article>
+                    {% endfor %}
                 </div>
-                <div class="flex justify-end border-t px-5 py-4">
+                <div class="follow-up-footer">
                     <button type="button" id="dismissRecipientActivityLog"
                             class="inline-flex h-10 items-center rounded bg-blue-950 px-5 text-sm font-semibold text-white hover:bg-blue-900 cursor-pointer">
                         Tutup
@@ -518,18 +516,18 @@
         <div id="activityModal"
              class="fixed inset-0 z-50 hidden items-center justify-center bg-black/60 p-4"
              role="dialog" aria-modal="true" aria-labelledby="activityModalTitle">
-            <div class="flex max-h-[85vh] w-full max-w-lg flex-col rounded-lg bg-white shadow-2xl">
-                <div class="flex items-start justify-between border-b px-5 py-4">
+            <div class="follow-up-dialog">
+                <div class="follow-up-header">
                     <div>
                         <h2 id="activityModalTitle" class="text-lg font-bold text-blue-950">
                             {% if share_recipient.agreed_at %}Edit Tindak Lanjut{% else %}Isi Tindak Lanjut{% endif %}
                         </h2>
-                        <p class="mt-1 text-sm text-gray-600">Isi tindak lanjut, deadline, dan hasil akhir.</p>
+                        <p class="mt-1 text-sm text-gray-600">{{ share_recipient.get_role_display }}</p>
                     </div>
                     <button type="button" id="closeActivityModal" aria-label="Tutup"
                             class="rounded px-3 py-1 text-2xl text-gray-500 hover:bg-gray-100 cursor-pointer">&times;</button>
                 </div>
-                <div class="space-y-4 overflow-y-auto p-5">
+                <div class="follow-up-body follow-up-fields">
                     <div>
                     <label for="activityDescription" class="mb-2 block text-sm font-semibold text-gray-900">
                         Tindak Lanjut
@@ -544,7 +542,7 @@
                     <p class="mt-1 text-xs text-gray-500">Maksimal 2.000 karakter.</p>
                     </div>
                     <div>
-                    <label for="activityDeadline" class="mb-2 block text-sm font-semibold text-gray-900">Deadline</label>
+                    <label for="activityDeadline" class="mb-2 block text-sm font-semibold text-gray-900">Tenggat</label>
                     <input id="activityDeadline" type="date" name="deadline"
                            value="{{ share_recipient.deadline|date:'Y-m-d' }}"
                            {% if not is_deadline_overdue %}min="{{ today_date }}"{% endif %} required
@@ -564,7 +562,7 @@
                     <p class="mt-1 text-xs text-gray-500">Maksimal 2.000 karakter.</p>
                     </div>
                 </div>
-                <div class="flex justify-end gap-3 border-t px-5 py-4">
+                <div class="follow-up-footer">
                     <button type="button" id="cancelActivityModal"
                             class="inline-flex h-10 items-center rounded border border-gray-300 px-5 text-sm font-semibold hover:bg-gray-100 cursor-pointer">
                         Batal
@@ -583,40 +581,259 @@
 </div>
 
 <style>
+    .letter-detail {
+        --detail-ink: #172554;
+        --detail-muted: #52627a;
+        --detail-line: #dce5f0;
+        --detail-accent: #7ab2ff;
+        max-width: 78rem;
+        margin-inline: auto;
+        padding: clamp(1rem, 2.4vw, 2.25rem);
+    }
+    .letter-detail[data-document-type="nota_dinas"] { --detail-accent: #78dbc6; }
+    .letter-detail[data-document-type="surat_keluar"] { --detail-accent: #a7bcff; }
+    .letter-detail[data-document-type="surat_tugas_kuasa"] { --detail-accent: #f5cb86; }
+    .letter-detail-hero {
+        display: flex;
+        align-items: start;
+        justify-content: space-between;
+        flex-wrap: wrap;
+        gap: 1rem 1.5rem;
+        background: linear-gradient(115deg, #13234d, #1c3872);
+        color: #fff;
+        border-radius: 1.1rem;
+        padding: clamp(1.25rem, 3.2vw, 2.25rem);
+        box-shadow: inset 4px 0 var(--detail-accent), 0 8px 24px #17255418;
+    }
+    .letter-detail-hero > div { flex: 1 1 20rem; min-width: 0; }
+    .letter-detail-type { margin-bottom: .45rem; color: #d6e5fc; font-size: .85rem; font-weight: 700; }
+    .letter-detail-hero h1 { font-size: clamp(1.4rem, 2.5vw, 2.1rem); font-weight: 750; line-height: 1.25; overflow-wrap: anywhere; white-space: pre-wrap; }
+    .letter-status { max-width: 100%; padding: .45rem .85rem; border-radius: 999px; background: #fff3d5; color: #74470b; font-size: .8rem; font-weight: 750; }
+    .letter-status-complete { background: #d9fbe9; color: #185039; }
+    .letter-status-neutral { background: #ebf1ff; color: #203b70; }
+    .letter-progress {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(min(100%, 6.25rem), 1fr));
+        gap: .4rem;
+        margin-top: 1rem;
+        padding: .45rem;
+        border: 1px solid var(--detail-line);
+        border-radius: .85rem;
+        background: #fff;
+    }
+    .letter-progress li { padding: .45rem .3rem; border-radius: .5rem; color: var(--detail-muted); text-align: center; font-size: .8rem; font-weight: 650; }
+    .letter-progress [aria-current="step"] { background: #e8f0ff; color: #1e40af; font-weight: 800; }
+    .letter-detail-grid { display: grid; gap: 1rem; margin-top: 1rem; align-items: start; }
+    .letter-panel {
+        min-width: 0;
+        border: 1px solid var(--detail-line);
+        border-radius: 1rem;
+        padding: clamp(1rem, 2vw, 1.55rem);
+        background: #fff;
+        box-shadow: 0 3px 12px #17255409;
+    }
+    .letter-panel h2, .letter-panel summary { color: var(--detail-ink); font-size: 1rem; font-weight: 750; }
+    .letter-panel h2 { margin-bottom: .9rem; }
+    .letter-panel summary { cursor: pointer; }
+    .letter-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr)); column-gap: 1.25rem; }
+    .letter-sidebar-fields { grid-template-columns: 1fr; }
+    .letter-fields > div { min-width: 0; border-top: 1px solid #e8eef5; padding: .75rem 0; }
+    .letter-fields dt { margin-bottom: .25rem; color: var(--detail-muted); font-size: .8rem; font-weight: 650; }
+    .letter-fields dd { color: #18263f; font-size: .95rem; line-height: 1.5; overflow-wrap: anywhere; white-space: pre-wrap; }
+    .letter-file-state { display: inline-block; padding: .25rem .6rem; border-radius: .45rem; font-size: .8rem; font-weight: 700; }
+    .letter-file-present { background: #dcfce7; color: #17623b; }
+    .letter-file-linked { background: #e5efff; color: #244a91; }
+    .letter-file-missing { background: #fff3d5; color: #74470b; }
+    .letter-extra-panel { margin-top: 1rem; }
+    .letter-recipient { max-width: 100%; overflow-wrap: anywhere; }
+    .letter-source-links { display: flex; flex-wrap: wrap; gap: .75rem; margin: .8rem 0; }
+    .letter-source-links a { color: #1e40af; font-size: .875rem; font-weight: 650; text-decoration: underline; }
+    .letter-alert { margin-top: 1rem; padding: .75rem 1rem; border: 1px solid #bce4cb; border-radius: .75rem; background: #edf9f0; color: #17623b; font-size: .875rem; }
+    .letter-alert-error { border-color: #f1b9b9; background: #fff1f1; color: #991b1b; }
+    .letter-alert-warning { border-color: #eed49d; background: #fffaee; color: #74470b; }
+    .detail-action-bar {
+        position: relative;
+        z-index: 10;
+        margin-top: 1rem;
+        padding: .7rem;
+        border: 1px solid var(--detail-line);
+        border-radius: .95rem;
+        background: #fff;
+        box-shadow: 0 6px 18px #17255414;
+    }
+    .detail-action-groups, .detail-action-tools, .detail-workflow-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
+    .detail-action-groups { justify-content: space-between; gap: .7rem; }
+    .detail-action-tools, .detail-workflow-actions { min-width: 0; }
+    .detail-workflow-actions { justify-content: flex-end; margin-inline-start: auto; }
+    .detail-workflow-actions:not(:has(> *)) { display: none; }
+    .detail-button {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: .45rem;
+        min-height: 2.625rem;
+        max-width: 100%;
+        padding: .4rem .8rem;
+        border: 1px solid #dce5f0;
+        border-radius: .55rem;
+        background: #fff;
+        color: #243e6b;
+        font-size: .875rem;
+        font-weight: 650;
+        line-height: 1.25;
+        text-align: center;
+        overflow-wrap: anywhere;
+        cursor: pointer;
+    }
+    .detail-button:hover { border-color: #a9bbd5; background: #f3f7ff; }
+    .detail-button:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+    .detail-button-primary { padding-inline: 1.05rem; border-color: #17356b; background: #17356b; color: #fff; }
+    .detail-button-primary:hover { border-color: #254981; background: #254981; }
+    .detail-button-complete { border-color: #146447; background: #146447; }
+    .detail-button-complete:hover { border-color: #0d5038; background: #0d5038; }
+    .detail-button-danger { border-color: #eed4d4; color: #9b2323; }
+    .detail-button-danger:hover { border-color: #e4a6a6; background: #fff4f4; }
+    .detail-action-status { max-width: 100%; padding: .4rem .75rem; border-radius: 999px; font-size: .8rem; font-weight: 700; overflow-wrap: anywhere; }
+    .detail-status-info { background: #eaf1ff; color: #244a91; }
+    .detail-status-waiting { background: #fff3d5; color: #74470b; }
+    .detail-status-success { background: #dcfce7; color: #17623b; }
+    .detail-action-menu { position: relative; max-width: 100%; }
+    .detail-action-menu summary::-webkit-details-marker { display: none; }
+    .detail-action-menu summary::after {
+        content: '';
+        width: .4rem;
+        height: .4rem;
+        border-right: 1.5px solid currentColor;
+        border-bottom: 1.5px solid currentColor;
+        transform: translateY(-.1rem) rotate(45deg);
+    }
+    .detail-action-menu[open] summary { background: #eaf1ff; }
+    .detail-menu-panel {
+        position: absolute;
+        z-index: 2;
+        inset-inline-end: 0;
+        bottom: calc(100% + .45rem);
+        display: grid;
+        gap: .2rem;
+        width: 15rem;
+        padding: .35rem;
+        border: 1px solid var(--detail-line);
+        border-radius: .7rem;
+        background: #fff;
+        box-shadow: 0 9px 25px #17255427;
+    }
+    .detail-menu-panel .detail-button { width: 100%; justify-content: flex-start; border-color: transparent; text-align: start; }
+    @media (max-width: 639px) {
+        .detail-action-groups { display: grid; }
+        .detail-action-tools { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+        .detail-action-tools > .detail-button, .detail-action-menu > summary { width: 100%; }
+        .detail-workflow-actions { justify-content: stretch; width: 100%; padding-top: .7rem; border-top: 1px solid var(--detail-line); }
+        .detail-workflow-actions > * { flex: 1 1 auto; }
+        .detail-action-menu { position: static; }
+        .detail-menu-panel { bottom: calc(100% + .35rem); inset-inline: 0; width: auto; }
+    }
+    @media (min-width: 900px) {
+        .letter-detail-grid { grid-template-columns: minmax(0, 2fr) minmax(15rem, 1fr); }
+        .detail-action-bar { position: sticky; bottom: .75rem; }
+    }
+    .letter-history {
+        padding: 0;
+        width: min(36rem, calc(100% - 1.5rem));
+        max-height: min(84dvh, 46rem);
+        margin: auto;
+        border: 1px solid #dce5f0;
+        border-radius: 1rem;
+        background: #fff;
+        color: #18263f;
+        box-shadow: 0 20px 65px #0f172a55;
+    }
+    .letter-history::backdrop { background: #0f172a99; }
+    .letter-history header { position: sticky; top: 0; display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .9rem 1.25rem; background: #f1f6ff; border-bottom: 1px solid #dce5f0; }
+    .letter-history h2 { color: #172554; font-weight: 750; }
+    .letter-history button { min-height: 2.5rem; padding: .35rem .8rem; border: 1px solid #a5b7cf; border-radius: .5rem; background: #fff; color: #172554; font-size: .875rem; font-weight: 650; }
+    .letter-history-body { padding: 1.15rem 1.25rem; font-size: .875rem; }
+    .letter-history-body section + section { margin-top: 1rem; }
+    .letter-history-body h3 { margin-bottom: .4rem; color: #52627a; font-size: .8rem; font-weight: 750; }
+    .letter-history-body li { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: .7rem; padding: .6rem 0; border-top: 1px solid #e8eef5; overflow-wrap: anywhere; }
+    .letter-history-body time { color: #52627a; font-variant-numeric: tabular-nums; }
+    .follow-up-dialog {
+        display: flex;
+        flex-direction: column;
+        width: 100%;
+        max-width: 36rem;
+        max-height: min(90dvh, 50rem);
+        overflow: hidden;
+        border-radius: 1rem;
+        background: white;
+        box-shadow: 0 20px 55px #0f172a44;
+    }
+    .follow-up-log { max-width: 52rem; }
+    .follow-up-header, .follow-up-footer {
+        display: flex;
+        align-items: center;
+        gap: .75rem;
+        padding: 1rem 1.25rem;
+    }
+    .follow-up-header { justify-content: space-between; background: #eff6ff; border-bottom: 1px solid #dbeafe; }
+    .follow-up-footer { justify-content: flex-end; flex-wrap: wrap; border-top: 1px solid #e2e8f0; }
+    .follow-up-body { min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 1rem 1.25rem; }
+    .follow-up-list, .follow-up-fields { display: grid; gap: .875rem; }
+    .follow-up-list { background: #f8fafc; }
+    .follow-up-card { padding: 1rem; border: 1px solid #e2e8f0; border-radius: .875rem; background: white; }
+    .follow-up-card-heading { display: flex; flex-wrap: wrap; align-items: start; justify-content: space-between; gap: .5rem; }
+    .follow-up-card h3 { color: #172554; font-weight: 700; overflow-wrap: anywhere; }
+    .follow-up-card-heading p { color: #475569; font-size: .8rem; overflow-wrap: anywhere; }
+    .follow-up-status { border-radius: 999px; background: #f1f5f9; color: #334155; padding: .25rem .65rem; font-size: .75rem; font-weight: 700; }
+    .follow-up-complete { background: #dcfce7; color: #166534; }
+    .follow-up-received { background: #fef3c7; color: #92400e; }
+    .follow-up-dates, .follow-up-notes { display: grid; gap: .65rem 1rem; margin-top: .875rem; font-size: .875rem; }
+    .follow-up-dates { grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr)); }
+    .follow-up-notes { grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); border-top: 1px solid #e2e8f0; padding-top: .75rem; }
+    .follow-up-card dt { color: #475569; font-size: .75rem; font-weight: 700; margin-bottom: .2rem; }
+    .follow-up-notes dd { white-space: pre-wrap; overflow-wrap: anywhere; }
+    .follow-up-fields textarea, .follow-up-fields input { border-radius: .65rem; background: #f8fafc; }
+    .follow-up-fields :is(textarea, input):focus { outline: 2px solid #2563eb; outline-offset: 1px; }
     #activityDeadline { color-scheme: light; }
     #activityDeadline::-webkit-calendar-picker-indicator {
         filter: brightness(0);
         opacity: 1;
         cursor: pointer;
     }
-    .step{
-        position: relative;
-        margin-right: -8px;
-        padding: 6px 20px;
-        width: 100px;
-        text-align: center;
-        clip-path: polygon(
-            0% 0%,
-            90% 0%,
-            100% 50%,
-            90% 100%,
-            0% 100%,
-            10% 50%
-        );
-    }
 </style>
 
 <script nonce="{{ request.csp_nonce }}">
     const historyBtn = document.getElementById('historyButton');
+    const detailMenu = document.getElementById('detailActionMenu');
+    if (detailMenu) {
+        document.addEventListener('click', (event) => {
+            if (detailMenu.open && !detailMenu.contains(event.target)) detailMenu.open = false;
+        });
+        detailMenu.addEventListener('keydown', (event) => {
+            if (event.key !== 'Escape' || !detailMenu.open) return;
+            detailMenu.open = false;
+            detailMenu.querySelector('summary').focus();
+        });
+    }
+    for (const type of ['Letter', 'Offline']) {
+        const openUpload = document.getElementById(`open${type}Upload`);
+        const input = document.getElementById(`${type.toLowerCase()}UploadInput`);
+        const submitUpload = document.getElementById(`submit${type}Upload`);
+        openUpload?.addEventListener('click', () => input.click());
+        input?.addEventListener('change', () => {
+            if (input.files.length) input.form.requestSubmit(submitUpload);
+        });
+    }
     const historyDisposisi = document.getElementById('historyDisposisi');
-    const closeHistoryBtn = document.getElementById('closeHistory');
 
     historyBtn.addEventListener('click', () => {
-        historyDisposisi.classList.remove('hidden');
+        historyDisposisi.showModal();
+        historyBtn.setAttribute('aria-expanded', 'true');
     });
-
-    closeHistoryBtn.addEventListener('click', () => {
-        historyDisposisi.classList.add('hidden');
+    historyDisposisi.addEventListener('close', () => {
+        historyBtn.setAttribute('aria-expanded', 'false');
+    });
+    historyDisposisi.addEventListener('click', (event) => {
+        if (event.target === historyDisposisi) historyDisposisi.close();
     });
 
     const shareModal = document.getElementById('shareModal');
@@ -648,6 +865,7 @@
     const hideActivityModal = () => {
         activityModal?.classList.add('hidden');
         activityModal?.classList.remove('flex');
+        openActivityModal?.focus();
     };
 
     openActivityModal?.addEventListener('click', () => {
@@ -669,11 +887,18 @@
     const hideRecipientActivityLog = () => {
         recipientActivityLogModal?.classList.add('hidden');
         recipientActivityLogModal?.classList.remove('flex');
+        activityLogButton?.focus();
     };
 
     activityLogButton?.addEventListener('click', () => {
         recipientActivityLogModal.classList.remove('hidden');
         recipientActivityLogModal.classList.add('flex');
+        closeRecipientActivityLog?.focus();
+    });
+    document.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape') return;
+        if (activityModal?.classList.contains('flex')) hideActivityModal();
+        if (recipientActivityLogModal?.classList.contains('flex')) hideRecipientActivityLog();
     });
     closeRecipientActivityLog?.addEventListener('click', hideRecipientActivityLog);
     dismissRecipientActivityLog?.addEventListener('click', hideRecipientActivityLog);

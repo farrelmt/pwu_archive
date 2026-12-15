@@ -1,7 +1,7 @@
 import secrets
 
 from django.utils.cache import patch_cache_control
-from .host_routing import is_local_hostname
+from .host_routing import is_local_hostname, portal_base_url
 
 
 class SecurityHeadersMiddleware:
@@ -15,6 +15,8 @@ class SecurityHeadersMiddleware:
         response = self.get_response(request)
         nonce = request.csp_nonce
         hostname = request.get_host().split(":", 1)[0].lower()
+        portal_origin = portal_base_url(request)
+        frame_ancestors = "'self'" if response.get("X-Frame-Options") == "SAMEORIGIN" else "'none'"
         policy = (
             "default-src 'self'; "
             f"script-src 'self' 'nonce-{nonce}'; "
@@ -24,8 +26,8 @@ class SecurityHeadersMiddleware:
             "connect-src 'self'; "
             "object-src 'none'; "
             "base-uri 'self'; "
-            "form-action 'self'; "
-            "frame-ancestors 'none'"
+            f"form-action 'self' {portal_origin}; "
+            f"frame-ancestors {frame_ancestors}"
         )
         # Production is HTTPS-only, but local Docker system links use HTTP
         # subdomains such as archive.localhost:8000. Upgrading those links to
