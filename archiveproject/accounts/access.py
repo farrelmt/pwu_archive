@@ -21,6 +21,8 @@ ARCHIVE_ACCESS_ROLES = {
     "kadiv_spi",
 } 
 
+DIRECTOR_ARCHIVE_ONLY_ROLES = {"direktur", "direktur_utama", "direktur_umum"}
+
 
 def has_archive_access(user):
     return bool(
@@ -35,6 +37,8 @@ def has_system_access(user, system):
     if not user.is_authenticated or not user.is_active:
         return False
     if system not in {"archive", "koperasi", "risk", "inventory", "monitoring"}:
+        return False
+    if not user.is_superuser and user.role in DIRECTOR_ARCHIVE_ONLY_ROLES and system != "archive":
         return False
     cache = user.__dict__.setdefault("_pwu_system_access_cache", {})
     if system in cache:

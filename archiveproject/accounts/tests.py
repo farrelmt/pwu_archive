@@ -177,6 +177,23 @@ class LogoutSecurityTests(TestCase):
         )
 
     @override_settings(
+        ALLOWED_HOSTS=['archive.pwujatim.site'],
+        ARCHIVE_HOSTS=frozenset({'archive.pwujatim.site'}),
+        PORTAL_BASE_URL='https://pwujatim.site',
+    )
+    def test_archive_page_allows_logout_form_redirect_to_portal(self):
+        self.user.is_superuser = True
+        self.user.save(update_fields=['is_superuser'])
+        response = self.client.get('/', HTTP_HOST='archive.pwujatim.site')
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'id="archiveLogoutButton"')
+        self.assertIn(
+            "form-action 'self' https://pwujatim.site",
+            response['Content-Security-Policy'],
+        )
+
+    @override_settings(
         ALLOWED_HOSTS=[
             "pwujatim.site", "archive.pwujatim.site", "koperasi.pwujatim.site",
             "risk.pwujatim.site", "inventory.pwujatim.site",
@@ -515,7 +532,7 @@ class LoginThemeTests(TestCase):
         self.assertEqual(login_response.status_code, 302)
         self.assertEqual(
             login_response["Location"],
-            "/accounts/system/archive/?next=%2Fmonitor%2F%3Fstatus%3DDIBAGIKAN",
+            "/accounts/system/archive/",
         )
 
         launch_response = self.client.get(
@@ -539,8 +556,26 @@ class LoginThemeTests(TestCase):
         self.assertEqual(handoff_response.status_code, 302)
         self.assertEqual(
             handoff_response["Location"],
-            "/monitor/?status=DIBAGIKAN",
+            "/",
         )
+
+    def test_archive_login_ignores_disallowed_deep_link_and_opens_home(self):
+        user = SystemUser.objects.create_user(
+            username="archive-home-login",
+            password="password-for-tests",
+            role="kadiv_keuangan",
+        )
+        response = self.client.post(
+            "/accounts/login/",
+            {
+                "username": user.username,
+                "password": "password-for-tests",
+                "next": "http://archive.localhost/disposisi/",
+            },
+            HTTP_HOST="localhost",
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertEqual(response["Location"], "/accounts/system/archive/")
 
     def test_authenticated_login_reload_keeps_archive_destination(self):
         user = SystemUser.objects.create_user(
@@ -558,7 +593,7 @@ class LoginThemeTests(TestCase):
         self.assertEqual(response.status_code, 302)
         self.assertEqual(
             response["Location"],
-            "/accounts/system/archive/?next=%2F",
+            "/accounts/system/archive/",
         )
 
     def test_failed_login_preserves_archive_destination(self):

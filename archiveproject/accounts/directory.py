@@ -12,6 +12,7 @@ MEMBER_DIVISION_ORDER = (
     "HRD",
     "Wirajatim KSO",
     "Divisi Umum & Legal",
+    "IT",
     "Lainnya",
 )
 
@@ -28,14 +29,14 @@ def member_division(user):
         (("akuntansi_",), "Divisi Akuntansi"),
         (("aset_",), "Divisi Aset"),
         (("keuangan_",), "Divisi Keuangan"),
-        (("legal_", "legal_umum_"), "Divisi Legal dan Umum"),
+        (("legal_", "sekper_"), "Divisi Legal dan Umum"),
         (("manajemen_risiko_",), "Divisi Manajemen Risiko"),
         (("sekretaris_",), "Divisi Sekretaris"),
         (("spi_",), "Divisi Satuan Pengawas Internal"),
         (("umum_",), "Divisi Umum"),
         (("humas_",), "Humas"),
         (("hrd_",), "HRD"),
-        (("wirajatim_kso_", "kso_"), "Wirajatim KSO"),
+        (("wirajatim_kso_", "kso_", "wjkso_"), "Wirajatim KSO"),
     )
     if username in {"direktur", "direktur_utama"}:
         return "Direksi"

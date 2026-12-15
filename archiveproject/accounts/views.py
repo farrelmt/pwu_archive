@@ -10,7 +10,7 @@ from django.contrib.auth import get_user_model
 from django.http import Http404, JsonResponse
 from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
-from urllib.parse import urlencode, urlsplit
+from urllib.parse import urlsplit
 
 from archiveproject.host_routing import is_local_hostname, portal_base_url, request_hostname
 from accounts.access import has_system_access
@@ -71,7 +71,7 @@ def system_launch(request, system):
     _hosts, base_url = _system_hosts_and_url(request, system)
     if not has_system_access(request.user, system):
         raise PermissionDenied("Akun Anda tidak memiliki akses ke sistem ini.")
-    next_path = request.GET.get('next', '/')
+    next_path = '/' if system == 'archive' else request.GET.get('next', '/')
     if (
         not next_path.startswith('/')
         or next_path.startswith('//')
@@ -109,6 +109,8 @@ def system_handoff(request):
         return redirect(f'{portal_base_url(request)}/accounts/login/')
     if not has_system_access(user, system):
         raise PermissionDenied("Akun Anda tidak memiliki akses ke sistem ini.")
+    if system == 'archive':
+        next_path = '/'
     if (
         not isinstance(next_path, str)
         or not next_path.startswith('/')
@@ -153,23 +155,26 @@ def _login_destination(request, user, next_url):
         next_url,
         allowed_hosts=_allowed_login_hosts(request),
         require_https=request.is_secure(),
-    ) or not _can_follow_login_next(user, next_url):
+    ):
         return None
 
     parsed_url = urlsplit(next_url)
-    if (
+    if request_hostname(request) in settings.LANDING_HOSTS and (
         parsed_url.hostname in settings.ARCHIVE_HOSTS
-        and request_hostname(request) in settings.LANDING_HOSTS
+        or (parsed_url.hostname is None and parsed_url.path.startswith('/disposisi/'))
     ):
-        archive_path = parsed_url.path or '/'
-        if parsed_url.query:
-            archive_path = f'{archive_path}?{parsed_url.query}'
-        launch_url = reverse('accounts:system_launch', args=['archive'])
-        return f'{launch_url}?{urlencode({"next": archive_path})}'
+        return (
+            reverse('accounts:system_launch', args=['archive'])
+            if has_system_access(user, 'archive') else None
+        )
+    if not _can_follow_login_next(user, next_url):
+        return None
     return next_url
 
 
 def _successful_login_destination(request, user, next_url):
+    if request_hostname(request) in settings.ARCHIVE_HOSTS:
+        return reverse('homepage:dashboard')
     destination = _login_destination(request, user, next_url)
     if destination:
         return destination
@@ -269,7 +274,7 @@ def login_view(request):
     if (
         request.method == 'GET'
         and request.user.is_authenticated
-        and request_hostname(request) in settings.LANDING_HOSTS
+        and request_hostname(request) in (settings.LANDING_HOSTS | settings.ARCHIVE_HOSTS)
     ):
         return redirect(_successful_login_destination(request, request.user, next_url))
     if request.method == 'POST':

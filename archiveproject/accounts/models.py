@@ -21,9 +21,10 @@ class SystemUser(AbstractUser):
         ('kadiv_akuntansi', 'Kepala Divisi Akuntansi'),
         ('kadiv_keuangan', 'Kepala Divisi Keuangan'),
         ('kadiv_risiko', 'Kepala Divisi Manajemen Risiko'),
-        ('kadiv_legal_umum', 'Kepala Divisi Legal dan Umum'),
+        ('kadiv_legal_umum', 'Plt. Ketua Divisi Legal dan Umum / Sekretaris Perusahaan'),
         ('kadiv_aset', 'Kepala Divisi Aset'),
         ('kadiv_spi', 'Kepala SPI'),
+        ('komite_audit', 'Komite Audit'),
         ('employee', 'Pegawai'),
     ]
 
