@@ -30,6 +30,7 @@
                 {% if can_access_archive %}
                 <a href="{{ archive_url }}"
                    class="group flex min-h-52 flex-col items-center justify-center rounded-3xl border border-blue-200 bg-white p-7 shadow-lg shadow-blue-950/5 transition duration-200 hover:-translate-y-1 hover:border-blue-400 hover:shadow-2xl hover:shadow-blue-950/10 focus:outline-none focus:ring-4 focus:ring-blue-200">
+                    {% include "includes/system_notification_badge.html" with count=system_notifications.archive label="Disposisi menunggu tindakan" %}
                     <span class="inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-blue-500 text-white transition-colors duration-200 group-hover:bg-blue-800">
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" class="h-8 w-8">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M3.75 6.75 12 12l8.25-5.25M4.5 19.5h15A1.5 1.5 0 0 0 21 18V6a1.5 1.5 0 0 0-1.5-1.5h-15A1.5 1.5 0 0 0 3 6v12a1.5 1.5 0 0 0 1.5 1.5Z"/>
@@ -43,6 +44,7 @@
                 {% if can_access_koperasi %}
                 <a href="{{ koperasi_url }}"
                    class="group flex min-h-52 flex-col items-center justify-center rounded-3xl border border-green-200 bg-white p-7 shadow-lg shadow-green-950/5 transition duration-200 hover:-translate-y-1 hover:border-green-400 hover:shadow-2xl hover:shadow-green-950/10 focus:outline-none focus:ring-4 focus:ring-green-200">
+                    {% include "includes/system_notification_badge.html" with count=system_notifications.koperasi label="Pengajuan menunggu persetujuan" %}
                     <span class="inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-green-600 text-white transition group-hover:bg-green-700">
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" class="h-8 w-8">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18.75a60.07 60.07 0 0 1 15.797 2.101c.727.189 1.453-.353 1.453-1.103V18.75M3.75 4.5v.75A.75.75 0 0 1 3 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125h17.25c.621 0 1.125.504 1.125 1.125V6M2.25 6v9m19.5-9v9m0 0v.75c0 .621-.504 1.125-1.125 1.125H3.375A1.125 1.125 0 0 1 2.25 15.75V15m19.5 0h-.75a.75.75 0 0 1-.75-.75v-.75m-18 1.5H3a.75.75 0 0 0 .75-.75v-.75m12-3a3.75 3.75 0 1 1-7.5 0 3.75 3.75 0 0 1 7.5 0Z"/>
@@ -57,6 +59,7 @@
                 {% if can_access_risk %}
                 <a href="{{ risk_url }}"
                    class="group flex min-h-52 flex-col items-center justify-center rounded-3xl border border-amber-200 bg-white p-7 shadow-lg shadow-amber-950/5 transition duration-200 hover:-translate-y-1 hover:border-amber-400 hover:shadow-2xl hover:shadow-amber-950/10 focus:outline-none focus:ring-4 focus:ring-amber-200">
+                    {% include "includes/system_notification_badge.html" with count=system_notifications.risk label="Risiko melewati tenggat" %}
                     <span class="inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-amber-500 text-white transition group-hover:bg-amber-600">
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" class="h-8 w-8">
                             <path stroke-linecap="round" stroke-linejoin="round" d="M12 3 3.75 6.75v5.625c0 4.58 3.5 7.88 8.25 8.625 4.75-.745 8.25-4.045 8.25-8.625V6.75L12 3Z"/><path stroke-linecap="round" d="M12 7.5v5.25m0 3h.008v.008H12v-.008Z"/>
@@ -70,6 +73,7 @@
                 {% if can_access_inventory %}
                 <a href="{{ inventory_url }}"
                    class="group flex min-h-52 flex-col items-center justify-center rounded-3xl border border-violet-200 bg-white p-7 shadow-lg shadow-violet-950/5 transition duration-200 hover:-translate-y-1 hover:border-violet-400 hover:shadow-2xl hover:shadow-violet-950/10 focus:outline-none focus:ring-4 focus:ring-violet-200">
+                    {% include "includes/system_notification_badge.html" with count=system_notifications.inventory label="Laporan inventaris belum selesai" %}
                     <span class="inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-violet-600 text-white transition group-hover:bg-violet-700">
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" class="h-8 w-8">
                             <path stroke-linecap="round" stroke-linejoin="round" d="m21 8.25-9 5.25-9-5.25M12 13.5V21m9-12.75-9-5.25-9 5.25v7.5L12 21l9-5.25v-7.5Z"/>
@@ -82,6 +86,7 @@
                 {% if can_access_monitoring %}
                 <a href="{{ monitoring_url }}"
                    class="group flex min-h-52 flex-col items-center justify-center rounded-3xl border border-teal-200 bg-white p-7 shadow-lg shadow-teal-950/5 transition duration-200 hover:-translate-y-1 hover:border-teal-400 hover:shadow-2xl hover:shadow-teal-950/10 focus:outline-none focus:ring-4 focus:ring-teal-200">
+                    {% include "includes/system_notification_badge.html" with count=system_notifications.monitoring label="Tugas Anda belum selesai" %}
                     <span class="inline-flex h-16 w-16 items-center justify-center rounded-2xl bg-teal-700 text-white transition group-hover:bg-teal-800">
                         <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" stroke-width="1.7" stroke="currentColor" class="h-8 w-8"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4.5h16v15H4zM4 9h16M9 9v10.5M14.5 9v10.5"/></svg>
                     </span>
@@ -102,7 +107,7 @@
         </section>
     </main>
     <style nonce="{{ request.csp_nonce }}">
-        .portal-systems{display:flex;flex-wrap:wrap;justify-content:center}.portal-systems>a{flex:0 0 100%}
+        .portal-systems{display:flex;flex-wrap:wrap;justify-content:center}.portal-systems>a{position:relative;flex:0 0 100%}.system-notification-badge{position:absolute;top:14px;right:14px;display:inline-flex;align-items:center;gap:5px;min-width:32px;height:28px;padding:0 8px;border:2px solid white;border-radius:999px;background:#dc2626;color:white;font-size:12px;font-weight:800;box-shadow:0 2px 6px #991b1b25}.system-notification-badge svg{width:14px;height:14px}
         @media(min-width:768px){.portal-systems>a{flex-basis:calc((100% - 1.25rem)/2)}}
         @media(min-width:1280px){.portal-systems>a{flex-basis:calc((100% - 3.75rem)/4)}}
     </style>

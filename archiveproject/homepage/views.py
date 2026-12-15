@@ -41,6 +41,9 @@ def _natural_sort_key(value):
     )
 
 
+from .portal_notifications import system_notification_counts
+
+
 def root(request):
     hostname = request_hostname(request)
     if hostname in settings.LANDING_HOSTS:
@@ -52,10 +55,8 @@ def root(request):
         inventory_url = reverse('accounts:system_launch', args=['inventory'])
         monitoring_url = reverse('accounts:system_launch', args=['monitoring'])
 
-        director_archive_only = not request.user.is_superuser and request.user.role in {
-            'direktur', 'direktur_utama', 'direktur_umum',
-        }
         return render(request, 'landing.html', {
+            'system_notifications': system_notification_counts(request.user),
             'active_page': 'home',
             'archive_url': archive_url,
             'koperasi_url': koperasi_url,
@@ -64,18 +65,9 @@ def root(request):
             'monitoring_url': monitoring_url,
             'can_manage_members': can_manage_members(request.user),
             'can_access_archive': has_system_access(request.user, 'archive'),
-            'can_access_koperasi': (
-                not director_archive_only
-                and has_system_access(request.user, 'koperasi')
-            ),
-            'can_access_risk': (
-                not director_archive_only
-                and has_system_access(request.user, 'risk')
-            ),
-            'can_access_inventory': (
-                not director_archive_only
-                and has_system_access(request.user, 'inventory')
-            ),
+            'can_access_koperasi': has_system_access(request.user, 'koperasi'),
+            'can_access_risk': has_system_access(request.user, 'risk'),
+            'can_access_inventory': has_system_access(request.user, 'inventory'),
             'can_access_monitoring': has_system_access(request.user, 'monitoring'),
         })
     return dashboard(request)

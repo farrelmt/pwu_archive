@@ -97,23 +97,32 @@ class HostRoutingTests(TestCase):
         self.assertEqual(response.status_code, 200)
         cache_get.assert_not_called()
 
-    def test_directors_only_see_archive_on_main_portal(self):
-        self.user.role = "direktur_utama"
-        self.user.save(update_fields=["role"])
+    def test_directors_only_see_and_access_archive_on_main_portal(self):
         KoperasiAccess.objects.create(
             user=self.user,
             company=None,
             role="supervisor",
             is_active=True,
         )
-        self.client.force_login(self.user)
+        for role in ("direktur_utama", "direktur", "direktur_umum"):
+            with self.subTest(role=role):
+                self.user.role = role
+                self.user.save(update_fields=["role"])
+                self.client.force_login(self.user)
 
-        response = self.client.get("/", HTTP_HOST="pwujatim.site")
+                response = self.client.get("/", HTTP_HOST="pwujatim.site")
 
-        self.assertContains(response, ">Sistem Arsip<")
-        self.assertNotContains(response, ">Sistem Koperasi<")
-        self.assertNotContains(response, ">Manajemen Risiko<")
-        self.assertNotContains(response, ">Sistem Inventaris<")
+                self.assertContains(response, ">Sistem Arsip<")
+                for system_name in (
+                    "Sistem Koperasi", "Manajemen Risiko",
+                    "Sistem Inventaris", "Sistem Monitoring",
+                ):
+                    self.assertNotContains(response, f">{system_name}<")
+                for system in ("koperasi", "risk", "inventory", "monitoring"):
+                    self.assertEqual(self.client.get(
+                        reverse("accounts:system_launch", args=[system]),
+                        HTTP_HOST="pwujatim.site",
+                    ).status_code, 403)
 
     def test_public_domain_exposes_central_login(self):
         response = self.client.get(
