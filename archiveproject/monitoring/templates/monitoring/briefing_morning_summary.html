@@ -1,0 +1,75 @@
+{% extends 'monitoring/base.html' %}
+{% block title %}Ringkasan Briefing Pagi{% endblock %}
+{% block page_class %}briefing-page{% endblock %}
+{% block content %}
+<a class="back-link" href="{% url 'monitoring:briefing_morning' %}">&larr; Briefing Pagi</a>
+<div class="page-heading compact"><h1>Ringkasan Briefing Pagi</h1></div>
+
+<form method="get" class="briefing-filters briefing-summary-filters" aria-label="Periode ringkasan briefing">
+    {% for field in period %}
+        <div class="field">
+            {{ field.label_tag }}
+            {{ field }}
+            {% if field.errors %}<div class="field-error">{{ field.errors }}</div>{% endif %}
+        </div>
+    {% endfor %}
+    <div class="briefing-actions">
+        <button class="primary-button" type="submit">Tampilkan</button>
+        <a class="secondary-button" href="{% url 'monitoring:briefing_morning_summary' %}">Reset</a>
+    </div>
+    <p class="briefing-filter-hint">Isi tanggal untuk satu hari atau kosongkan kedua pilihan untuk semua periode.</p>
+</form>
+
+{% if period_valid %}
+    <dl class="briefing-summary-totals">
+        <div><dt>Briefing tercatat</dt><dd>{{ briefings|length }}</dd></div>
+        <div><dt>Daftar hadir terisi</dt><dd>{{ recorded_count }}</dd></div>
+        <div><dt>Pengguna pernah hadir</dt><dd>{% if recorded_count %}{{ participated_count }}{% else %}&mdash;{% endif %}</dd></div>
+        <div class="briefing-summary-pending"><dt>Pengguna belum tercatat hadir</dt><dd>{% if recorded_count %}{{ not_participated_count }}{% else %}&mdash;{% endif %}</dd></div>
+    </dl>
+
+    <section class="briefing-summary-section" aria-labelledby="briefing-attendance-title">
+        <h2 id="briefing-attendance-title">Kehadiran per Pengguna</h2>
+        <p class="subtle">Mencakup {{ roster_count }} pengguna aktif dalam daftar hadir. Sesi dengan daftar hadir terisi digunakan untuk menghitung kehadiran.</p>
+        {% if attendance_rows %}
+            <div class="table-wrap" role="region" aria-labelledby="briefing-attendance-title" tabindex="0">
+                <table class="task-table briefing-summary-table">
+                    <thead><tr><th scope="col">Nama</th><th scope="col">Divisi</th><th scope="col" class="briefing-summary-number">Hadir</th><th scope="col" class="briefing-summary-number">Tidak tercatat hadir</th></tr></thead>
+                    <tbody>
+                        {% for row in attendance_rows %}
+                            <tr>
+                                <td>{{ row.name }}</td>
+                                <td>{{ row.division }}</td>
+                                <td class="briefing-summary-number">{% if row.attended_count %}{{ row.attended_count }}{% else %}<span class="briefing-summary-zero">0</span>{% endif %}</td>
+                                <td class="briefing-summary-number">{{ row.missed_count }}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <p class="briefing-empty briefing-entry">{% if recorded_count %}Tidak ada pengguna aktif dalam daftar hadir.{% else %}Belum ada daftar hadir terisi untuk periode ini.{% endif %}</p>
+        {% endif %}
+    </section>
+
+    <section class="briefing-summary-section" aria-labelledby="briefing-session-title">
+        <h2 id="briefing-session-title">Daftar Briefing Pagi</h2>
+        <div class="table-wrap" role="region" aria-labelledby="briefing-session-title" tabindex="0">
+            <table class="task-table briefing-summary-table">
+                <thead><tr><th scope="col">Tanggal</th><th scope="col">Materi</th><th scope="col" class="briefing-summary-number">Pengguna aktif hadir</th></tr></thead>
+                <tbody>
+                    {% for briefing in briefings %}
+                        <tr>
+                            <td><a class="briefing-summary-date" href="{% url 'monitoring:briefing_morning' %}?date={{ briefing.briefing_date|date:'Y-m-d' }}"><time datetime="{{ briefing.briefing_date|date:'Y-m-d' }}">{{ briefing.briefing_date|date:'d M Y' }}</time></a></td>
+                            <td>{{ briefing.title|default:'—' }}</td>
+                            <td class="briefing-summary-number">{% if briefing.attendance_recorded or briefing.recorded_attendance %}{{ briefing.roster_attendance }}{% else %}Belum terisi{% endif %}</td>
+                        </tr>
+                    {% empty %}
+                        <tr><td colspan="3" class="empty-table">Tidak ada briefing pagi untuk periode ini.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+        </div>
+    </section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,53 @@
+{% load i18n %}
+<!doctype html>
+<html lang="id">
+<head>
+    <meta charset="utf-8">
+    <title>Notulensi Briefing Pagi {{ entry.briefing_date|date:"dmy" }}</title>
+    <style>
+        @page { size: A4; margin: 22mm 25mm; }
+        body { margin: 0; color: #111; font: 12pt/1.3 "Liberation Serif", "Times New Roman", serif; }
+        h1 { margin: 0 0 9mm; text-align: center; text-decoration: underline; font-size: 12pt; }
+        table { width: 100%; border-collapse: collapse; border-bottom: 1px solid #111; margin-bottom: 1mm; }
+        th, td { padding: 1px 0; text-align: left; vertical-align: top; }
+        th { width: 37mm; padding-right: 2mm; font-weight: normal; }
+        td.separator { width: 2mm; }
+        tr:last-child th, tr:last-child td { padding-bottom: 3mm; }
+        h2 { margin: 2mm 0 1mm 6mm; font-size: 12pt; break-after: avoid; }
+        h2 span { display: inline-block; width: 6mm; }
+        h2 strong { text-decoration: underline; }
+        .detail { margin: 0 0 1mm 12mm; overflow-wrap: anywhere; }
+        .notes { margin-left: 12mm; font: 11pt/1.35 "Liberation Sans", Arial, sans-serif; text-align: justify; }
+        .notes p { margin: 0 0 0.6mm; min-height: 1em; overflow-wrap: anywhere; }
+        .notes .list-item { padding-left: 8mm; text-indent: -8mm; }
+        .notes .list-marker { display: inline-block; width: 8mm; text-indent: 0; text-align: left; }
+        .notulen { margin-top: 11mm; text-align: right; break-inside: avoid; }
+        .attachment-notice { margin: 5mm 0 0; font-size: 10pt; }
+    </style>
+</head>
+<body>
+    <h1>RESUME RAPAT PT PANCA WIRA USAHA JAWA TIMUR</h1>
+    <table>
+        <tbody>
+            <tr><th scope="row">Hari/Tanggal</th><td class="separator">:</td><td>{% language 'id' %}{{ entry.briefing_date|date:"l, j F Y" }}{% endlanguage %}</td></tr>
+            <tr><th scope="row">Pukul</th><td class="separator">:</td><td>{% if entry.start_time %}{{ entry.start_time|time:"H.i" }} WIB{% else %}—{% endif %}</td></tr>
+            <tr><th scope="row">Tempat</th><td class="separator">:</td><td>{{ entry.location|default:"—"|linebreaksbr }}</td></tr>
+            <tr><th scope="row">Acara</th><td class="separator">:</td><td>{{ entry.event_name|default:"Briefing Pagi" }}</td></tr>
+        </tbody>
+    </table>
+
+    <h2><span>❖</span><strong>Hadir Dalam Rapat :</strong></h2>
+    <p class="detail">- {% if all_divisions_attended %}Seluruh divisi hadir{% else %}{{ attendee_divisions|join:", "|default:"—" }}{% endif %}</p>
+
+    <h2><span>❖</span><strong>Materi Pembahasan :</strong></h2>
+    <p class="detail">- {{ entry.title|default:"—" }}</p>
+
+    <h2><span>❖</span><strong>Kesimpulan :</strong></h2>
+    <div class="notes">
+        {% for marker, text in notes %}<p{% if marker %} class="list-item"{% endif %}>{% if marker %}<span class="list-marker">{{ marker }}</span>{% endif %}{{ text }}</p>{% endfor %}
+    </div>
+
+    <div class="notulen">Notulen,<br><em>{{ entry.author.get_full_name|default:entry.author.username }}</em></div>
+    {% if attachment_unavailable %}<p class="attachment-notice">Lampiran tanda tangan absensi tidak dapat dibuka.</p>{% endif %}
+</body>
+</html>

@@ -1,0 +1,18 @@
+<form method="post" class="briefing-entry-form">
+    {% csrf_token %}
+    {% if entry_form.non_field_errors %}<div class="form-errors" role="alert">{{ entry_form.non_field_errors }}</div>{% endif %}
+    <div class="briefing-entry-fields">
+        {% for field in entry_form %}
+            <div class="field">
+                {{ field.label_tag }}
+                {{ field }}
+                {% if field.errors %}<div class="field-error">{{ field.errors }}</div>{% endif %}
+            </div>
+        {% endfor %}
+    </div>
+    <div class="briefing-actions">
+        {% if duplicate_entry %}<a href="{% url 'monitoring:briefing_edit' duplicate_entry.pk %}" class="secondary-button">Ubah catatan yang sudah ada</a>{% endif %}
+        {% if editing %}<a href="{{ list_url }}" class="secondary-button">Batal</a>{% endif %}
+        <button type="submit" class="primary-button">Simpan catatan</button>
+    </div>
+</form>

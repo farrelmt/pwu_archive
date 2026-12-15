@@ -51,7 +51,9 @@
     function updateFloatingHeader() {
         const areaRect = area.getBoundingClientRect();
         const headerRect = table.tHead.querySelector('th').getBoundingClientRect();
-        floating.hidden = headerRect.bottom > 0;
+        const top = document.getElementById('monitor-topbar').getBoundingClientRect().bottom;
+        const floatingHeight = controls.offsetHeight + table.tHead.offsetHeight;
+        floating.hidden = headerRect.bottom > top || areaRect.bottom <= top + floatingHeight;
         if (floating.hidden) return;
         floating.style.left = `${areaRect.left}px`;
         floating.style.width = `${areaRect.width}px`;

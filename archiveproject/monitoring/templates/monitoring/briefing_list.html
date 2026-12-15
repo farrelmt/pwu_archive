@@ -1,0 +1,100 @@
+{% extends 'monitoring/base.html' %}
+{% load static %}
+{% block title %}{{ title }}{% endblock %}
+{% block page_class %}briefing-page{% endblock %}
+{% block content %}
+<div class="page-heading compact">
+    <div>
+        <h1>{{ title }}</h1>
+        <p class="subtle">{% if morning %}Ringkasan briefing harian yang dicatat Sekretaris.{% else %}Catatan pekerjaan yang diselesaikan anggota tim setiap hari.{% endif %}</p>
+    </div>
+    <div class="briefing-actions">
+        {% if summary_url %}<a class="secondary-button" href="{{ summary_url }}">Ringkasan Briefing Pagi</a>{% endif %}
+        {% if not filters.errors %}<a class="secondary-button" href="{{ list_url }}?{{ filter_query }}&amp;download=xlsx">Unduh Excel</a>{% endif %}
+        {% if morning and can_write %}<a class="primary-button" href="{% url 'monitoring:briefing_morning_create' %}">+ Tambah Briefing Pagi</a>{% endif %}
+    </div>
+</div>
+
+{% if entry_form %}
+    <details class="briefing-entry"{% if entry_form.errors %} open{% endif %}>
+        <summary>Catat pekerjaan hari ini</summary>
+        {% include 'monitoring/_briefing_form.html' %}
+    </details>
+{% endif %}
+
+<form method="get" action="{{ list_url }}" class="briefing-filters" aria-label="Filter catatan briefing">
+    {% for field in filters %}
+        <div class="field">
+            {{ field.label_tag }}
+            {{ field }}
+            {% if field.errors %}<div class="field-error">{{ field.errors }}</div>{% endif %}
+        </div>
+    {% endfor %}
+    <div class="briefing-actions">
+        <button type="submit" class="primary-button">Tampilkan</button>
+        <a href="{{ list_url }}" class="secondary-button">Reset</a>
+    </div>
+    <p class="briefing-filter-hint">Kosongkan bulan untuk semua periode. Tanggal tertentu diprioritaskan jika keduanya diisi.</p>
+</form>
+
+{% if morning %}
+<div class="table-wrap briefing-table-wrap" role="region" aria-label="Tabel {{ title }}" tabindex="0">
+    <table class="task-table briefing-table">
+        <thead>
+            <tr>
+                <th scope="col">Tanggal</th>
+                <th scope="col">Pengguna</th>
+                <th scope="col">Materi dan ringkasan</th>
+                {% if can_write %}<th scope="col"><span class="sr-only">Tindakan</span></th>{% endif %}
+            </tr>
+        </thead>
+        <tbody>
+            {% for entry in page %}
+                <tr>
+                    <td><time datetime="{{ entry.briefing_date|date:'Y-m-d' }}">{{ entry.briefing_date|date:'d M Y' }}</time></td>
+                    <td class="briefing-author">
+                        {{ entry.author.get_full_name|default:entry.author.username }}
+                        {% if entry.author.get_full_name %}<small>{{ entry.author.username }}</small>{% endif %}
+                    </td>
+                    <td>
+                        {% if entry.event_name or entry.start_time or entry.location %}
+                            <div class="briefing-session-details">
+                                {% if entry.event_name %}<span><strong>Acara</strong> {{ entry.event_name }}</span>{% endif %}
+                                {% if entry.start_time %}<span><strong>Pukul</strong> {{ entry.start_time|time:'H.i' }}</span>{% endif %}
+                                {% if entry.location %}<span><strong>Tempat</strong> {{ entry.location|linebreaksbr }}</span>{% endif %}
+                            </div>
+                        {% endif %}
+                        {% if entry.title %}<strong class="briefing-topic">{{ entry.title }}</strong>{% endif %}
+                        <div class="briefing-content">{{ entry.content }}</div>
+                    </td>
+                    {% if can_write %}
+                        <td class="briefing-row-actions">
+                            <div class="briefing-actions">
+                                <a class="secondary-button" href="{% url 'monitoring:briefing_edit' entry.pk %}">Edit</a>
+                                <a class="primary-button" href="{% url 'monitoring:briefing_morning_pdf' entry.pk %}">Unduh Notulensi</a>
+                            </div>
+                            {% if entry.documentation_photo %}<a class="briefing-signature" href="{% url 'monitoring:briefing_documentation' entry.pk %}">Unduh foto dokumentasi</a>{% endif %}
+                        </td>
+                    {% endif %}
+                </tr>
+            {% empty %}
+                <tr><td colspan="{% if can_write %}4{% else %}3{% endif %}" class="empty-table">Tidak ada catatan briefing untuk pilihan ini.</td></tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+{% else %}
+    {% include 'monitoring/_briefing_evening_groups.html' %}
+{% endif %}
+
+{% if page.has_other_pages %}
+    <nav class="pagination" aria-label="Halaman catatan briefing">
+        {% if page.has_previous %}<a href="?{{ filter_query }}&amp;page={{ page.previous_page_number }}">Sebelumnya</a>{% endif %}
+        <span>Halaman {{ page.number }} dari {{ page.paginator.num_pages }}</span>
+        {% if page.has_next %}<a href="?{{ filter_query }}&amp;page={{ page.next_page_number }}">Berikutnya</a>{% endif %}
+    </nav>
+{% endif %}
+{% endblock %}
+{% block scripts %}
+{% if entry_form %}<script src="{% static 'monitoring/briefing_form.js' %}" defer></script>{% endif %}
+{% endblock %}

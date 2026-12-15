@@ -1,0 +1,18 @@
+<div class="field">
+    {% if field.name == 'briefing_date' %}
+        <div class="briefing-date-heading">
+            {{ field.label_tag }}
+            <span class="briefing-day-label" id="briefing-day" data-default-date="{{ default_date }}">{{ briefing_day }}</span>
+        </div>
+    {% elif field.name == 'content' %}
+        <div class="briefing-conclusion-heading">
+            {{ field.label_tag }}
+            <button type="button" class="secondary-button" data-start-briefing-list aria-controls="{{ field.auto_id }}" title="Tekan Enter untuk menambah nomor berikutnya" hidden>List</button>
+        </div>
+    {% else %}
+        {{ field.label_tag }}
+    {% endif %}
+    {{ field }}
+    {% if field.help_text %}<small id="{{ field.auto_id }}_helptext">{{ field.help_text }}</small>{% endif %}
+    {% if field.errors %}<div class="field-error" role="alert">{{ field.errors }}</div>{% endif %}
+</div>

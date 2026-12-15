@@ -1,0 +1,20 @@
+<div{% include 'django/forms/widgets/attrs.html' %}>
+    {% for division, options, index in widget.optgroups %}
+        <fieldset class="briefing-attendance-division">
+            <legend>{{ division }}</legend>
+            <div class="briefing-attendance-users">
+                {% for option in options %}
+                    <div class="briefing-attendance-user" role="group" aria-labelledby="{{ option.attrs.id }}_name">
+                        <strong id="{{ option.attrs.id }}_name">{{ option.label }}</strong>
+                        <div class="briefing-attendance-status">
+                            <label><input type="radio" name="{{ option.name }}_{{ option.value }}" value="participate" {% if option.selected %}checked{% endif %}> Hadir</label>
+                            <label><input type="radio" name="{{ option.name }}_{{ option.value }}" value="absent" {% if not option.selected %}checked{% endif %}> Tidak hadir</label>
+                        </div>
+                    </div>
+                {% endfor %}
+            </div>
+        </fieldset>
+    {% empty %}
+        <p class="subtle">Tidak ada pengguna untuk dipilih.</p>
+    {% endfor %}
+</div>

@@ -1,0 +1,7 @@
+<div class="briefing-date-picker" data-briefing-date>
+    {% include "django/forms/widgets/date.html" %}
+    {% if not widget.attrs.disabled %}
+        <button type="button" class="secondary-button" data-open-briefing-calendar hidden>Kalender</button>
+        <input type="date" class="briefing-native-date" tabindex="-1" aria-hidden="true">
+    {% endif %}
+</div>

@@ -1,0 +1,76 @@
+{% extends 'monitoring/base.html' %}
+{% load static %}
+{% block title %}{{ page_title }}{% endblock %}
+{% block page_class %}briefing-page{% endblock %}
+{% block content %}
+<header class="briefing-morning-heading">
+    <a class="back-link" href="{{ list_url }}">&larr; Kembali ke Briefing Pagi</a>
+    <h1>{{ page_title }}</h1>
+</header>
+
+<form method="post" enctype="multipart/form-data" class="briefing-morning-entry">
+    {% csrf_token %}
+    {% for field in entry_form.hidden_fields %}{{ field }}{% endfor %}
+    {% if entry_form.non_field_errors or entry_form.attendance_recorded.errors %}
+        <div class="form-errors" role="alert">
+            {{ entry_form.non_field_errors }}
+            {% for field in entry_form.hidden_fields %}{{ field.errors }}{% endfor %}
+        </div>
+    {% endif %}
+    {% if duplicate_entry %}
+        <div class="briefing-duplicate">
+            <a href="{% url 'monitoring:briefing_edit' duplicate_entry.pk %}">Ubah catatan yang sudah ada</a>
+        </div>
+    {% endif %}
+
+    <div class="briefing-morning-overview">
+        <section class="briefing-morning-card" aria-labelledby="briefing-session-heading">
+            <h2 id="briefing-session-heading">Detail kegiatan</h2>
+            <div class="briefing-morning-schedule">
+                {% include 'monitoring/_briefing_morning_field.html' with field=entry_form.briefing_date %}
+                {% include 'monitoring/_briefing_morning_field.html' with field=entry_form.start_time %}
+            </div>
+            {% include 'monitoring/_briefing_morning_field.html' with field=entry_form.event_name %}
+            {% include 'monitoring/_briefing_morning_field.html' with field=entry_form.location %}
+        </section>
+        <section class="briefing-morning-card briefing-morning-notes" aria-labelledby="briefing-notes-heading">
+            <h2 id="briefing-notes-heading">Catatan briefing</h2>
+            {% include 'monitoring/_briefing_morning_field.html' with field=entry_form.title %}
+            {% include 'monitoring/_briefing_morning_field.html' with field=entry_form.content %}
+        </section>
+    </div>
+
+    <section class="briefing-morning-card" aria-labelledby="briefing-attendees-heading">
+        <div class="briefing-attendance-heading">
+            <h2 id="briefing-attendees-heading">{{ entry_form.attendees.label }}</h2>
+            <output id="briefing-attendance-count" class="briefing-attendance-count" aria-live="polite" hidden></output>
+        </div>
+        {% if entry_form.attendees.errors %}<div class="field-error" role="alert">{{ entry_form.attendees.errors }}</div>{% endif %}
+        <div class="field briefing-attendance">
+            {{ entry_form.attendees }}
+        </div>
+    </section>
+
+    <section class="briefing-morning-card briefing-morning-upload" aria-labelledby="briefing-upload-heading">
+        <h2 id="briefing-upload-heading">Lampiran</h2>
+        <div class="briefing-morning-overview">
+            <div>
+                {% include 'monitoring/_briefing_morning_field.html' with field=entry_form.documentation_photo %}
+                {% if documentation_url %}<a class="briefing-signature" href="{{ documentation_url }}">Unduh foto dokumentasi</a>{% endif %}
+            </div>
+            <div>
+                {% include 'monitoring/_briefing_morning_field.html' with field=entry_form.signature_image %}
+                {% if signature_url %}<a class="briefing-signature" href="{{ signature_url }}">Unduh tanda tangan absensi</a>{% endif %}
+            </div>
+        </div>
+    </section>
+
+    <div class="briefing-actions briefing-morning-actions">
+        <a class="secondary-button" href="{{ list_url }}">Batal</a>
+        <button type="submit" class="primary-button">Simpan briefing</button>
+    </div>
+</form>
+{% endblock %}
+{% block scripts %}
+<script src="{% static 'monitoring/briefing_form.js' %}" defer></script>
+{% endblock %}

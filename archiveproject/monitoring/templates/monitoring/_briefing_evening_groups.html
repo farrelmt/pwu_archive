@@ -1,0 +1,39 @@
+{% load i18n %}
+{% for day, divisions in days %}
+    <section class="briefing-day" aria-labelledby="briefing-day-{{ forloop.counter }}">
+        <h2 id="briefing-day-{{ forloop.counter }}">
+            <time datetime="{{ day|date:'Y-m-d' }}">{% language 'id' %}{{ day|date:'j F Y' }}{% endlanguage %}</time>
+        </h2>
+        <div class="table-wrap briefing-table-wrap" role="region" aria-labelledby="briefing-day-{{ forloop.counter }}" tabindex="0">
+            <table class="task-table briefing-table briefing-evening-table">
+                <thead>
+                    <tr>
+                        <th scope="col">No.</th>
+                        <th scope="col">Pengguna</th>
+                        <th scope="col">Pekerjaan hari ini</th>
+                        <th scope="col"><span class="sr-only">Tindakan</span></th>
+                    </tr>
+                </thead>
+                {% for division, entries in divisions %}
+                    <tbody>
+                        <tr><th scope="rowgroup" colspan="4" class="briefing-division">{{ division }}</th></tr>
+                        {% for entry in entries %}
+                            <tr>
+                                <td>{{ forloop.counter }}.</td>
+                                <td class="briefing-author">{{ entry.author.get_full_name|default:entry.author.username }}</td>
+                                <td class="briefing-content">
+                                    <ul class="briefing-work-items">
+                                        {% for item in entry.work_items %}<li>{{ item }}</li>{% endfor %}
+                                    </ul>
+                                </td>
+                                <td>{% if entry.author_id == request.user.pk %}<a href="{% url 'monitoring:briefing_edit' entry.pk %}">Ubah</a>{% endif %}</td>
+                            </tr>
+                        {% endfor %}
+                    </tbody>
+                {% endfor %}
+            </table>
+        </div>
+    </section>
+{% empty %}
+    <div class="table-wrap briefing-empty">Tidak ada catatan briefing untuk pilihan ini.</div>
+{% endfor %}

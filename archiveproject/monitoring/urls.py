@@ -1,11 +1,26 @@
 from django.urls import path
 
-from . import views
+from . import briefings, views
+from .models import BriefingEntry
 
 app_name = "monitoring"
 
 urlpatterns = [
     path("", views.board, name="board"),
+    path("briefing-pagi/", briefings.briefing_list, {"kind": BriefingEntry.Kind.MORNING}, name="briefing_morning"),
+    path("briefing-pagi/ringkasan/", briefings.briefing_morning_summary, name="briefing_morning_summary"),
+    path("briefing-pagi/tambah/", briefings.briefing_morning_create, name="briefing_morning_create"),
+    path("briefing-pagi/<int:pk>/notulensi/", briefings.briefing_morning_pdf, name="briefing_morning_pdf"),
+    path(
+        "briefing-pagi/<int:pk>/absensi/", briefings.briefing_attachment,
+        {"field_name": "signature_image", "filename_prefix": "absensi"}, name="briefing_signature",
+    ),
+    path(
+        "briefing-pagi/<int:pk>/dokumentasi/", briefings.briefing_attachment,
+        {"field_name": "documentation_photo", "filename_prefix": "dokumentasi"}, name="briefing_documentation",
+    ),
+    path("briefing-sore/", briefings.briefing_list, {"kind": BriefingEntry.Kind.EVENING}, name="briefing_evening"),
+    path("briefing/<int:pk>/edit/", briefings.briefing_edit, name="briefing_edit"),
     path("tugas/daftar/", views.assignment_list, name="assignment_list"),
     path("tugas/tambah/", views.assignment_create, name="assignment_create"),
     path("tugas/<uuid:public_id>/", views.assignment_detail, name="assignment_detail"),

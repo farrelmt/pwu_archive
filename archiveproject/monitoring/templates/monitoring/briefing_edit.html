@@ -1,0 +1,16 @@
+{% extends 'monitoring/base.html' %}
+{% load static %}
+{% block title %}Ubah {{ title }}{% endblock %}
+{% block page_class %}briefing-page{% endblock %}
+{% block content %}
+<a class="back-link" href="{{ list_url }}">&larr; {{ title }}</a>
+<div class="page-heading">
+    <h1>Ubah {{ title }}</h1>
+</div>
+<section class="briefing-entry">
+    {% include 'monitoring/_briefing_form.html' with editing=True %}
+</section>
+{% endblock %}
+{% block scripts %}
+<script src="{% static 'monitoring/briefing_form.js' %}" defer></script>
+{% endblock %}
